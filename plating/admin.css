@@ -5,6 +5,20 @@
 .admin-notice { padding: .8rem 1rem; border-radius: 10px; background: #edf1e5; }
 .admin-panel { background: white; border: 1px solid var(--line); border-radius: 16px; padding: clamp(12px,3vw,24px); margin-top: 1.5rem; }
 .admin-panel h2 { margin-top: 0; }
+.admin-prep-controls { display: flex; flex-wrap: wrap; align-items: end; gap: .65rem; }
+.admin-prep-controls label { margin: 0; font-size: .8rem; font-weight: 600; }
+.admin-prep-controls input { display: block; min-height: 42px; margin-top: .25rem; padding: .4rem .5rem; font: inherit; }
+.admin-prep-controls button { min-height: 42px; padding: .45rem .9rem; }
+.admin-prep-controls button:disabled { opacity: .5; cursor: default; }
+.admin-prep-scope { margin: .55rem 0 0; }
+.admin-prep-table th, .admin-prep-table td { padding: .5rem .35rem; }
+.admin-prep-table thead { background: #f5f6ef; }
+.admin-prep-table thead th:not(:first-child), .admin-prep-table td { text-align: center; }
+.admin-prep-table th small { display: block; font-size: .85em; }
+.admin-prep-table th[scope="row"] { color: inherit; overflow-wrap: anywhere; }
+.admin-prep-table td { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.admin-prep-table .admin-prep-group th { color: var(--green); font-weight: 700; }
+.admin-prep-table .admin-prep-check { display: none; }
 .admin-filter { display: grid; grid-template-columns: repeat(3,minmax(120px,1fr)) minmax(145px,1.2fr) auto; align-items: end; gap: .65rem; }
 .admin-filter label { margin: 0; font-size: .8rem; font-weight: 600; }
 .admin-filter input, .admin-filter select, .admin-card select { display: block; width: 100%; min-width: 0; margin-top: .25rem; min-height: 42px; padding: .4rem .5rem; font: inherit; }
@@ -25,3 +39,20 @@
 .admin-note { white-space: pre-wrap; overflow-wrap: anywhere; }
 @media (max-width: 780px) { .admin-filter { grid-template-columns: repeat(2,minmax(0,1fr)); } }
 @media (max-width: 390px) { .admin-heading .secondary { padding: .5rem; } }
+
+@page { size: A4; margin: 12mm; }
+@media print {
+  body { background: white; color: black; }
+  .admin-page { max-width: none; padding: 0; }
+  .admin-heading, .admin-notice, .admin-deliveries, .admin-prep-controls { display: none; }
+  .admin-prep { margin: 0; border: 0; border-radius: 0; padding: 0; }
+  .admin-prep h2 { margin-bottom: .35rem; font-size: 19pt; }
+  .admin-prep .admin-summary, .admin-prep-scope { color: black; }
+  .admin-prep-table { font-size: 10pt; }
+  .admin-prep-table th, .admin-prep-table td { border-bottom: 1px solid #aaa; }
+  .admin-prep-table thead { display: table-header-group; }
+  .admin-prep-table tr { break-inside: avoid; }
+  .admin-prep-table .admin-prep-group { break-after: avoid; }
+  .admin-prep-table .admin-prep-check { display: table-cell; width: 3rem; }
+  .admin-prep-check span { display: inline-block; width: 11pt; height: 11pt; border: 1px solid; vertical-align: middle; }
+}

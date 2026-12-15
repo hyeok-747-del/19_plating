@@ -180,6 +180,49 @@ document.addEventListener('DOMContentLoaded',()=>{
   filter.elements.complex.value='artverus-2';
   renderAdmin();
   check('다른 단지는 제외',results.querySelectorAll('.admin-card').length===0);
+  check('준비할 배송일 기본값은 서울 기준 오늘',prepDate.value===seoulDate.format(new Date()));
+  const prepDay='2026-12-18';
+  sample.orders.push({id:'prep',customer:'고객 정보',phone:'010-5555-4444',complex:'artverus-1',items:[
+   {date:prepDay,id:'seaweed-flakes',category:'side',name:'김자반',portion:1},
+   {date:prepDay,id:'anchovy-stir-fry',category:'side',name:'잔멸치볶음',portion:1},
+   {date:prepDay,category:'salad',name:'샐러드 <특별>',portion:1.5}
+  ]},{id:'done',items:[{date:prepDay,category:'side',name:'완료한 메뉴',portion:1}]});
+  localStorage.setItem(orderKey,JSON.stringify(sample));
+  localStorage.setItem(legacyKey,JSON.stringify([
+   {id:'legacy',category:'side',packsPerShipment:3,schedule:[{date:prepDay,products:['seaweed-flakes','braised-black-beans']}]},
+   {id:'legacy-zero',category:'side',packsPerShipment:1,schedule:[{date:prepDay,products:['seaweed-flakes','dried-squid']}]}
+  ]));
+  const deliveryStates=JSON.parse(localStorage.getItem(deliveryKey));
+  deliveryStates['current:done:'+prepDay]='delivered';
+  deliveryStates['current:prep:'+prepDay]='preparing';
+  localStorage.setItem(deliveryKey,JSON.stringify(deliveryStates));
+  prepDate.value=prepDay;
+  prepDate.dispatchEvent(new Event('input',{bubbles:true}));
+  const prepMenuNames=()=>[...prepResults.querySelectorAll('[scope=row]')].map(cell=>cell.textContent);
+  const menuCells=name=>[...prepResults.querySelectorAll('[scope=row]')].find(cell=>cell.textContent===name).parentElement.cells;
+  check('날짜별 준비표는 다른 배송 필터와 무관하고 분류·가나다 순으로 표시',
+   prepMenuNames().join('|')==='김자반|잔멸치볶음|콩자반|샐러드 <특별>'&&
+   [...prepResults.querySelectorAll('[scope=rowgroup]')].map(cell=>cell.textContent).join('|')==='반찬|샐러드'&&
+   prepSummary.textContent.includes('배송 4건 · 메뉴 4종 · 포장 8팩'));
+  check('같은 메뉴의 이전 예약과 현재 예약, 포장 수와 조리량 합산',
+   [...menuCells('김자반')].slice(1,5).map(cell=>cell.textContent).join('|')==='4팩|1팩|5팩|5.5');
+  check('인쇄용 표에 완료 확인란이 있고 고객 정보는 제외',
+   prepResults.querySelectorAll('td.admin-prep-check span').length===4&&!prepResults.textContent.includes('010-5555-4444'));
+  let printCalls=0;
+  window.print=()=>printCalls++;
+  printPrep.click();
+  check('준비 목록 인쇄 버튼 작동',printCalls===1);
+  filter.reset();
+  renderAdmin();
+  const prepOrder=results.querySelector('[data-delivery="current:prep:'+prepDay+'"]');
+  prepOrder.value='delivered';
+  prepOrder.dispatchEvent(new Event('change',{bubbles:true}));
+  check('배송 완료 처리 즉시 준비 목록과 합계 갱신',
+   prepMenuNames().join('|')==='김자반|콩자반'&&prepSummary.textContent.includes('포장 5팩'));
+  prepDate.value='2026-12-19';
+  prepDate.dispatchEvent(new Event('input',{bubbles:true}));
+  printPrep.click();
+  check('준비할 메뉴가 없는 날에는 인쇄 버튼 비활성',printPrep.disabled&&printCalls===1&&prepSummary.textContent.includes('준비할 메뉴가 없어요'));
   check('JS 오류 없음',qaErrors.length===0);
  }catch(error){checks.push({name:String(error),ok:false});}
  const pre=document.createElement('pre');

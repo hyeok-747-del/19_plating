@@ -6,8 +6,16 @@ const deliveryKey = 'plating.delivery-status.v1';
 const filter = document.getElementById('admin-filter');
 const results = document.getElementById('admin-results');
 const message = document.getElementById('admin-message');
+const prepDate = document.getElementById('admin-prep-date');
+const prepSummary = document.getElementById('admin-prep-summary');
+const prepResults = document.getElementById('admin-prep-results');
+const printPrep = document.getElementById('admin-print');
 const products = new Map(PRODUCTS.map(product=>[product.id,product]));
 const weekday = new Intl.DateTimeFormat('ko-KR',{dateStyle:'full',timeZone:'UTC'});
+const seoulDate = new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Seoul',year:'numeric',month:'2-digit',day:'2-digit'});
+const koreanSort = new Intl.Collator('ko-KR');
+const prepCategories = ['side','salad','juice','sandwich','lunch','other'];
+prepDate.value = seoulDate.format(new Date());
 
 for(const complex of DELIVERY_COMPLEXES){
  filter.elements.complex.add(new Option(complex.name,complex.id));
@@ -36,7 +44,7 @@ function deliveries(){
    const ids = menu.products||[];
    const count = Number(quantities[category])||2;
    return ids.map((id,index)=>({
-    category,name:products.get(id)?.name||id,
+    id,category,name:products.get(id)?.name||id,
     packs:Math.floor(count/ids.length)+Number(index<count%ids.length)
    }));
   });
@@ -56,6 +64,71 @@ function deliveryId({kind,order,date}){
 function stateFor(row,stored){
  const state = stored[deliveryId(row)];
  return Object.hasOwn(states,state)?state:'pending';
+}
+
+function prepGroups(rows){
+ const groups = new Map();
+ for(const {items} of rows){
+  for(const item of items){
+   const packs = item.packs??1;
+   if(!Number.isSafeInteger(packs)||packs<1)continue;
+   const product = products.get(item.id);
+   const category = item.category||product?.category;
+   const group = prepCategories.includes(category)?category:'other';
+   const name = product?.name||item.name||item.id||'이름 없는 메뉴';
+   if(!groups.has(group))groups.set(group,new Map());
+   const menus = groups.get(group);
+   if(!menus.has(name))menus.set(name,{name,basic:0,large:0});
+   const menu = menus.get(name);
+   if(item.portion===1.5)menu.large+=packs;
+   else menu.basic+=packs;
+  }
+ }
+ return prepCategories.filter(category=>groups.has(category)).map(category=>({
+  label: CATEGORIES[category]||'기타 메뉴',
+  menus: [...groups.get(category).values()].sort((a,b)=>koreanSort.compare(a.name,b.name))
+ }));
+}
+
+function renderPrep(){
+ printPrep.disabled = true;
+ prepResults.replaceChildren();
+ const date = prepDate.valueAsDate;
+ if(!date){
+  prepSummary.textContent = '준비할 배송일을 선택해 주세요.';
+  return;
+ }
+ const dateLabel = weekday.format(date);
+ try{
+  const stored = read(deliveryKey,{});
+  const rows = deliveries().filter(row=>row.date===prepDate.value&&stateFor(row,stored)!=='delivered');
+  const groups = prepGroups(rows);
+  const menus = groups.flatMap(group=>group.menus);
+  if(!menus.length){
+   prepSummary.textContent = `${dateLabel} · 준비할 메뉴가 없어요.`;
+   return;
+  }
+  const packCount = menus.reduce((sum,menu)=>sum+menu.basic+menu.large,0);
+  prepSummary.textContent = `${dateLabel} · 배송 ${rows.length}건 · 메뉴 ${menus.length}종 · 포장 ${packCount}팩`;
+  prepResults.innerHTML = `<table class="admin-prep-table" aria-describedby="admin-prep-summary">
+   <thead><tr>
+    <th scope="col">메뉴</th><th scope="col">기본량</th><th scope="col">1.5배</th>
+    <th scope="col">포장 합계</th><th scope="col">조리량 <small>기본량 기준</small></th>
+    <th scope="col" class="admin-prep-check">완료</th>
+   </tr></thead>
+   ${groups.map(({label,menus})=>`<tbody>
+    <tr class="admin-prep-group"><th scope="rowgroup" colspan="5">${escapeHTML(label)}</th><td class="admin-prep-check"></td></tr>
+    ${menus.map(({name,basic,large})=>`<tr>
+     <th scope="row">${escapeHTML(name)}</th><td>${basic}팩</td><td>${large}팩</td>
+     <td><strong>${basic+large}팩</strong></td><td>${basic+large*1.5}</td>
+     <td class="admin-prep-check"><span aria-hidden="true"></span></td>
+    </tr>`).join('')}
+   </tbody>`).join('')}
+  </table>`;
+  printPrep.disabled = false;
+ }catch{
+  prepSummary.textContent = '준비 목록을 불러오지 못했습니다.';
+ }
 }
 
 function renderCard(row,state){
@@ -111,6 +184,12 @@ function renderAdmin(){
 filter.addEventListener('submit',event=>event.preventDefault());
 filter.addEventListener('input',renderAdmin);
 filter.addEventListener('reset',()=>setTimeout(renderAdmin));
+prepDate.addEventListener('input',renderPrep);
+printPrep.addEventListener('click',()=>{
+ renderPrep();
+ if(!printPrep.disabled)window.print();
+});
+window.addEventListener('beforeprint',renderPrep);
 results.addEventListener('change',event=>{
  const control = event.target.closest('[data-delivery]');
  if(!control||!Object.hasOwn(states,control.value))return;
@@ -123,9 +202,14 @@ results.addEventListener('change',event=>{
   message.textContent='배송 상태를 저장하지 못했습니다.';
  }
  renderAdmin();
+ renderPrep();
  [...results.querySelectorAll('[data-delivery]')].find(select=>select.dataset.delivery===control.dataset.delivery)?.focus();
 });
 window.addEventListener('storage',event=>{
- if(event.key===null||[orderKey,legacyKey,deliveryKey].includes(event.key))renderAdmin();
+ if(event.key===null||[orderKey,legacyKey,deliveryKey].includes(event.key)){
+  renderAdmin();
+  renderPrep();
+ }
 });
 renderAdmin();
+renderPrep();

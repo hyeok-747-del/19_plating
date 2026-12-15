@@ -6,10 +6,10 @@
   <meta name="robots" content="noindex">
   <title>예약 관리 · PLATING</title>
   <link rel="stylesheet" href="style.css?v=7">
-  <link rel="stylesheet" href="admin.css?v=1">
+  <link rel="stylesheet" href="admin.css?v=2">
   <script defer src="products.js?v=8"></script>
   <script defer src="delivery-config.js"></script>
-  <script defer src="admin.js?v=1"></script>
+  <script defer src="admin.js?v=2"></script>
 </head>
 <body>
   <main class="admin-page">
@@ -18,7 +18,17 @@
       <a class="secondary" href="index.html?page=order">예약 달력으로 ↗</a>
     </div>
     <p class="admin-notice">이 브라우저에 저장된 예약만 표시됩니다.</p>
-    <section class="admin-panel" aria-labelledby="admin-deliveries">
+    <section class="admin-panel admin-prep" aria-labelledby="admin-prep-title">
+      <h2 id="admin-prep-title">날짜별 준비 목록</h2>
+      <div class="admin-prep-controls">
+        <label>준비할 배송일<input type="date" id="admin-prep-date"></label>
+        <button class="button" type="button" id="admin-print" disabled>준비 목록 인쇄</button>
+      </div>
+      <p class="admin-prep-scope small muted">선택한 날짜의 준비 전·준비 중 예약을 합산합니다.</p>
+      <p id="admin-prep-summary" class="admin-summary" aria-live="polite"></p>
+      <div id="admin-prep-results"></div>
+    </section>
+    <section class="admin-panel admin-deliveries" aria-labelledby="admin-deliveries">
       <h2 id="admin-deliveries">배송 목록</h2>
       <form id="admin-filter" class="admin-filter">
         <label>배송일<input type="date" name="date"></label>
