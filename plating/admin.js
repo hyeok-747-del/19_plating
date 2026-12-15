@@ -3,8 +3,13 @@ const states = {pending:'준비 전',preparing:'준비 중',delivered:'배송 �
 const orderKey = 'plating.orders.v1';
 const legacyKey = 'plating.subscriptions.v1';
 const deliveryKey = 'plating.delivery-status.v1';
+const tabList = document.getElementById('admin-tabs');
+const tabs = [...tabList.querySelectorAll('[role="tab"]')];
+const prepPanel = document.getElementById('admin-prep-panel');
 const filter = document.getElementById('admin-filter');
 const results = document.getElementById('admin-results');
+const summary = document.getElementById('admin-summary');
+const printDelivery = document.getElementById('admin-delivery-print');
 const message = document.getElementById('admin-message');
 const prepDate = document.getElementById('admin-prep-date');
 const prepSummary = document.getElementById('admin-prep-summary');
@@ -14,8 +19,8 @@ const products = new Map(PRODUCTS.map(product=>[product.id,product]));
 const weekday = new Intl.DateTimeFormat('ko-KR',{dateStyle:'full',timeZone:'UTC'});
 const seoulDate = new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Seoul',year:'numeric',month:'2-digit',day:'2-digit'});
 const koreanSort = new Intl.Collator('ko-KR');
+const routeSort = new Intl.Collator('ko-KR',{numeric:true});
 const prepCategories = ['side','salad','juice','sandwich','lunch','other'];
-prepDate.value = seoulDate.format(new Date());
 
 for(const complex of DELIVERY_COMPLEXES){
  filter.elements.complex.add(new Option(complex.name,complex.id));
@@ -24,6 +29,12 @@ for(const complex of DELIVERY_COMPLEXES){
 function read(key,fallback){
  const value = localStorage.getItem(key);
  return value?JSON.parse(value):fallback;
+}
+
+function seoulDay(offset=0,instant=new Date()){
+ const day = new Date(seoulDate.format(instant)+'T00:00:00Z');
+ day.setUTCDate(day.getUTCDate()+offset);
+ return day.toISOString().slice(0,10);
 }
 
 function deliveries(){
@@ -46,7 +57,7 @@ function deliveries(){
    return ids.map((id,index)=>({
     id,category,name:products.get(id)?.name||id,
     packs:Math.floor(count/ids.length)+Number(index<count%ids.length)
-   }));
+   })).filter(item=>item.packs>0);
   });
   return {order,date:row.date,items,kind:'legacy',total:null};
  })));
@@ -55,6 +66,29 @@ function deliveries(){
 function complexFor(order){
  const address = String(order.deliveryVerification?.address||order.address||'').replace(/^대구 /,'대구광역시 ');
  return DELIVERY_COMPLEXES.find(complex=>complex.id===(order.complex||order.complexId)||complex.address===address);
+}
+
+function deliveryLocation(order){
+ const complex = complexFor(order);
+ const detail = String(order.addressDetail||'').trim();
+ const building = order.building||detail.match(/(\d+)\s*동/)?.[1]||'';
+ const unit = order.unit||detail.match(/(\d+)\s*호/)?.[1]||'';
+ const numberedAddress = [building&&`${building}동`,unit&&`${unit}호`].filter(Boolean).join(' ');
+ return {
+  complexId:complex?.id,
+  complexName:complex?.name||order.complexName||order.address||'단지 확인 필요',
+  building,unit,address:order.building&&order.unit?numberedAddress:detail||numberedAddress||'동·호수 확인 필요'
+ };
+}
+
+function compareStops(a,b){
+ return a.date.localeCompare(b.date)||
+  Number(!a.location.complexId)-Number(!b.location.complexId)||
+  routeSort.compare(a.location.complexName,b.location.complexName)||
+  Number(!a.location.building)-Number(!b.location.building)||
+  routeSort.compare(a.location.building,b.location.building)||
+  routeSort.compare(a.location.unit,b.location.unit)||
+  koreanSort.compare(a.order.customer||'',b.order.customer||'');
 }
 
 function deliveryId({kind,order,date}){
@@ -131,71 +165,107 @@ function renderPrep(){
  }
 }
 
-function renderCard(row,state){
- const {order,items,total} = row;
- const complex = complexFor(order)?.name||order.complexName||order.address||'';
- const unit = order.building&&order.unit?`${order.building}동 ${order.unit}호`:order.addressDetail||'';
+function renderCard(row){
+ const {order,items,total,location,state} = row;
+ const id = escapeHTML(deliveryId(row));
+ const customer = escapeHTML(order.customer);
+ const address = escapeHTML(location.address);
+ const phone = String(order.phone||'').trim();
+ const dial = phone.replace(/[\s()-]/g,'');
+ const contact = /^\+?\d{7,15}$/.test(dial)
+  ? `<a href="tel:${dial}" aria-label="${customer} ${escapeHTML(phone)} 전화 걸기">${escapeHTML(phone)}</a>`
+  : escapeHTML(phone);
+ const packCount = items.reduce((count,item)=>count+(item.packs??1),0);
  const menu = items.map(item=>`<div class="admin-menu">
   <span>${escapeHTML(SUBSCRIPTION_NAMES[item.category]||'메뉴')} · ${escapeHTML(item.name)}</span>
   <strong>${item.packs?`${escapeHTML(item.packs)}팩`:item.portion===1.5?'1.5배':'기본량'}</strong>
  </div>`).join('');
- return `<article class="admin-card">
+ return `<article class="admin-card" data-state="${state}">
   <div class="admin-card-heading">
-   <div><h4>${escapeHTML(order.customer)}</h4>
-    <p>${escapeHTML(complex)} ${escapeHTML(unit)}</p><p>${escapeHTML(order.phone)}</p>
+   <div><h5>${address}</h5>
+    <p class="admin-contact">${customer} ${contact}</p>
    </div>
-   <label>배송 상태<select data-delivery="${escapeHTML(deliveryId(row))}" aria-label="${escapeHTML(order.customer)} ${escapeHTML(row.date)} 배송 상태">
-    ${Object.entries(states).map(([id,label])=>`<option value="${id}" ${id===state?'selected':''}>${label}</option>`).join('')}
-   </select></label>
+   <div class="admin-card-actions">
+    <label>배송 상태<select data-delivery="${id}" aria-label="${customer} ${escapeHTML(row.date)} 배송 상태">
+     ${Object.entries(states).map(([key,label])=>`<option value="${key}" ${key===state?'selected':''}>${label}</option>`).join('')}
+    </select></label>
+    ${state==='delivered'?'':`<button class="button" type="button" data-complete-delivery="${id}" aria-label="${address} ${customer} 배송 완료">배송 완료</button>`}
+   </div>
+   <p class="admin-print-state">${states[state]}</p>
   </div>
-  <details><summary>${row.kind==='legacy'?'이전 예약 · ':''}메뉴 ${items.length}종${total===null?'':` · ${money(total)}`}</summary>
+  ${order.deliveryNotes?`<p class="admin-note"><strong>배송 요청</strong> ${escapeHTML(order.deliveryNotes)}</p>`:''}
+  <details><summary>포장 ${packCount}팩 · 메뉴 ${items.length}종</summary>
    ${menu}
-   ${order.deliveryNotes?`<p class="admin-note">배송 요청 · ${escapeHTML(order.deliveryNotes)}</p>`:''}
+   ${total===null?'':`<p class="small muted">예약 금액 ${money(total)}</p>`}
   </details>
  </article>`;
 }
 
 function renderAdmin(){
+ printDelivery.disabled = true;
  try{
   const stored = read(deliveryKey,{});
   const {date,complex,status,query} = filter.elements;
   const search = query.value.toLowerCase().replace(/[\s-]/g,'');
-  const rows = deliveries().filter(row=>{
-   const {order} = row;
-   const location = complexFor(order);
-   const keywords = [order.customer,order.phone,order.building,order.unit,order.addressDetail,`${order.building}동 ${order.unit}호`,location?.name].join(' ').toLowerCase().replace(/[\s-]/g,'');
-   return (!date.value||row.date===date.value)&&(!complex.value||location?.id===complex.value)&&
-    (!status.value||stateFor(row,stored)===status.value)&&keywords.includes(search);
-  }).sort((a,b)=>a.date.localeCompare(b.date));
+  const rows = deliveries().filter(row=>!date.value||row.date===date.value)
+   .map(row=>({...row,location:deliveryLocation(row.order),state:stateFor(row,stored)}))
+   .filter(({order,location,state})=>{
+    const keywords = [order.customer,order.phone,location.building,location.unit,location.address,location.complexName].join(' ').toLowerCase().replace(/[\s-]/g,'');
+    return (!complex.value||location.complexId===complex.value)&&(!status.value||state===status.value)&&keywords.includes(search);
+   }).sort(compareStops);
   const groups = new Map();
   for(const row of rows){
-   if(!groups.has(row.date))groups.set(row.date,[]);
-   groups.get(row.date).push(row);
+   if(!groups.has(row.date))groups.set(row.date,new Map());
+   const complexes = groups.get(row.date);
+   const {complexName} = row.location;
+   if(!complexes.has(complexName))complexes.set(complexName,[]);
+   complexes.get(complexName).push(row);
   }
-  document.getElementById('admin-summary').textContent = `배송 ${rows.length}건 · 완료 ${rows.filter(row=>stateFor(row,stored)==='delivered').length}건`;
-  results.innerHTML = [...groups].map(([date,entries])=>`<section class="admin-day"><h3>${escapeHTML(weekday.format(new Date(date+'T00:00:00Z')))}</h3>${entries.map(row=>renderCard(row,stateFor(row,stored))).join('')}</section>`).join('')||
+  const completed = rows.filter(row=>row.state==='delivered').length;
+  summary.textContent = `배송 ${rows.length}건 · 남은 배송 ${rows.length-completed}건 · 완료 ${completed}건`;
+  results.innerHTML = [...groups].map(([date,complexes])=>`<section class="admin-day">
+   <h3>${escapeHTML(weekday.format(new Date(date+'T00:00:00Z')))}</h3>
+   ${[...complexes].map(([name,entries])=>`<section class="admin-complex">
+    <h4>${escapeHTML(name)}</h4>${entries.map(renderCard).join('')}
+   </section>`).join('')}
+  </section>`).join('')||
    '<p class="muted">조건에 맞는 예약이 없어요.</p>';
+  printDelivery.disabled = !date.value||!rows.length;
  }catch{
   results.textContent='저장된 예약을 불러오지 못했습니다.';
-  document.getElementById('admin-summary').textContent='';
+  summary.textContent='';
  }
 }
 
-filter.addEventListener('submit',event=>event.preventDefault());
-filter.addEventListener('input',renderAdmin);
-filter.addEventListener('reset',()=>setTimeout(renderAdmin));
-prepDate.addEventListener('input',renderPrep);
-printPrep.addEventListener('click',()=>{
- renderPrep();
- if(!printPrep.disabled)window.print();
-});
-window.addEventListener('beforeprint',renderPrep);
-results.addEventListener('change',event=>{
- const control = event.target.closest('[data-delivery]');
- if(!control||!Object.hasOwn(states,control.value))return;
+function resetDeliveryFilters(){
+ const {date,complex,status,query} = filter.elements;
+ date.value = seoulDay();
+ complex.value = '';
+ status.value = '';
+ query.value = '';
+ message.textContent = '';
+ renderAdmin();
+}
+
+function selectAdminTab(selected){
+ for(const tab of tabs){
+  const active = tab===selected;
+  tab.setAttribute('aria-selected',String(active));
+  tab.tabIndex = active?0:-1;
+  document.getElementById(tab.getAttribute('aria-controls')).hidden = !active;
+ }
+ if(selected.getAttribute('aria-controls')===prepPanel.id){
+  prepDate.value = seoulDay(1);
+  renderPrep();
+ }else{
+  resetDeliveryFilters();
+ }
+}
+
+function saveDeliveryStatus(id,state){
  try{
   const stored = read(deliveryKey,{});
-  stored[control.dataset.delivery] = control.value;
+  stored[id] = state;
   localStorage.setItem(deliveryKey,JSON.stringify(stored));
   message.textContent='배송 상태를 저장했습니다.';
  }catch{
@@ -203,7 +273,51 @@ results.addEventListener('change',event=>{
  }
  renderAdmin();
  renderPrep();
- [...results.querySelectorAll('[data-delivery]')].find(select=>select.dataset.delivery===control.dataset.delivery)?.focus();
+ const control = [...results.querySelectorAll('[data-delivery]')].find(select=>select.dataset.delivery===id);
+ (control||summary).focus({preventScroll:true});
+}
+
+for(const tab of tabs)tab.addEventListener('click',()=>selectAdminTab(tab));
+tabList.addEventListener('keydown',event=>{
+ const index = tabs.indexOf(event.target);
+ if(index===-1)return;
+ let next;
+ switch(event.key){
+  case 'ArrowLeft': next = (index+tabs.length-1)%tabs.length; break;
+  case 'ArrowRight': next = (index+1)%tabs.length; break;
+  case 'Home': next = 0; break;
+  case 'End': next = tabs.length-1; break;
+  default: return;
+ }
+ event.preventDefault();
+ selectAdminTab(tabs[next]);
+ tabs[next].focus();
+});
+filter.addEventListener('submit',event=>event.preventDefault());
+filter.addEventListener('input',renderAdmin);
+filter.addEventListener('reset',event=>{
+ event.preventDefault();
+ resetDeliveryFilters();
+});
+prepDate.addEventListener('input',renderPrep);
+printPrep.addEventListener('click',()=>{
+ renderPrep();
+ if(!printPrep.disabled)window.print();
+});
+printDelivery.addEventListener('click',()=>{
+ renderAdmin();
+ if(!printDelivery.disabled)window.print();
+});
+window.addEventListener('beforeprint',()=>{
+ if(!prepPanel.hidden)renderPrep();
+});
+results.addEventListener('change',event=>{
+ const control = event.target.closest('[data-delivery]');
+ if(control&&Object.hasOwn(states,control.value))saveDeliveryStatus(control.dataset.delivery,control.value);
+});
+results.addEventListener('click',event=>{
+ const button = event.target.closest('[data-complete-delivery]');
+ if(button)saveDeliveryStatus(button.dataset.completeDelivery,'delivered');
 });
 window.addEventListener('storage',event=>{
  if(event.key===null||[orderKey,legacyKey,deliveryKey].includes(event.key)){
@@ -211,5 +325,5 @@ window.addEventListener('storage',event=>{
   renderPrep();
  }
 });
-renderAdmin();
-renderPrep();
+resetDeliveryFilters();
+selectAdminTab(tabs[0]);

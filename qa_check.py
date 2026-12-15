@@ -157,6 +157,21 @@ document.addEventListener('DOMContentLoaded',()=>{
  const checks=[];
  const check=(name,ok)=>checks.push({name,ok:!!ok});
  try{
+  const [prepTab,deliveryTab]=tabs;
+  const deliveryPanel=document.getElementById('admin-delivery-panel');
+  const today=seoulDay();
+  const tomorrow=seoulDay(1);
+  check('첫 화면은 오늘 준비 탭의 내일 배송분',
+   !prepPanel.hidden&&deliveryPanel.hidden&&prepTab.getAttribute('aria-selected')==='true'&&prepDate.value===tomorrow);
+  check('서울 자정과 연말에도 오늘·내일 날짜를 올바르게 계산',
+   seoulDay(0,new Date('2026-12-30T14:59:59Z'))==='2026-12-30'&&
+   seoulDay(0,new Date('2026-12-30T15:00:00Z'))==='2026-12-31'&&
+   seoulDay(1,new Date('2026-12-30T15:00:00Z'))==='2027-01-01');
+  prepTab.focus();
+  prepTab.dispatchEvent(new KeyboardEvent('keydown',{key:'ArrowRight',bubbles:true}));
+  check('방향키로 오늘 배송 탭에 들어가면 오늘 날짜를 선택',
+   prepPanel.hidden&&!deliveryPanel.hidden&&document.activeElement===deliveryTab&&
+   deliveryTab.getAttribute('aria-selected')==='true'&&filter.elements.date.value===today);
   const sample={cart:[{id:'green'}],orders:[{
    id:'sample',customer:'테스트 <고객>',phone:'010-1234-5678',complex:'artverus-1',building:'101',unit:'1203',
    items:[
@@ -165,6 +180,7 @@ document.addEventListener('DOMContentLoaded',()=>{
    ]
   }]};
   localStorage.setItem('plating.orders.v1',JSON.stringify(sample));
+  filter.elements.date.value='';
   renderAdmin();
   check('예약의 두 배송일과 정보 표시',results.querySelectorAll('.admin-day').length===2&&results.textContent.includes('테스트 <고객>')&&results.textContent.includes('101동 1203호')&&results.textContent.includes('1.5배'));
   const first=results.querySelector('[data-delivery]');
@@ -180,7 +196,6 @@ document.addEventListener('DOMContentLoaded',()=>{
   filter.elements.complex.value='artverus-2';
   renderAdmin();
   check('다른 단지는 제외',results.querySelectorAll('.admin-card').length===0);
-  check('준비할 배송일 기본값은 서울 기준 오늘',prepDate.value===seoulDate.format(new Date()));
   const prepDay='2026-12-18';
   sample.orders.push({id:'prep',customer:'고객 정보',phone:'010-5555-4444',complex:'artverus-1',items:[
    {date:prepDay,id:'seaweed-flakes',category:'side',name:'김자반',portion:1},
@@ -196,6 +211,7 @@ document.addEventListener('DOMContentLoaded',()=>{
   deliveryStates['current:done:'+prepDay]='delivered';
   deliveryStates['current:prep:'+prepDay]='preparing';
   localStorage.setItem(deliveryKey,JSON.stringify(deliveryStates));
+  prepTab.click();
   prepDate.value=prepDay;
   prepDate.dispatchEvent(new Event('input',{bubbles:true}));
   const prepMenuNames=()=>[...prepResults.querySelectorAll('[scope=row]')].map(cell=>cell.textContent);
@@ -212,7 +228,8 @@ document.addEventListener('DOMContentLoaded',()=>{
   window.print=()=>printCalls++;
   printPrep.click();
   check('준비 목록 인쇄 버튼 작동',printCalls===1);
-  filter.reset();
+  deliveryTab.click();
+  filter.elements.date.value=prepDay;
   renderAdmin();
   const prepOrder=results.querySelector('[data-delivery="current:prep:'+prepDay+'"]');
   prepOrder.value='delivered';
@@ -223,6 +240,48 @@ document.addEventListener('DOMContentLoaded',()=>{
   prepDate.dispatchEvent(new Event('input',{bubbles:true}));
   printPrep.click();
   check('준비할 메뉴가 없는 날에는 인쇄 버튼 비활성',printPrep.disabled&&printCalls===1&&prepSummary.textContent.includes('준비할 메뉴가 없어요'));
+
+  const stop=(id,complex,building,unit,date=today)=>({
+   id,customer:'배송 고객',phone:'010-1234-5678',complex,building,unit,deliveryNotes:'경비실 <앞>',
+   items:[{date,category:'side',name:'김자반',portion:1}]
+  });
+  localStorage.setItem(orderKey,JSON.stringify({orders:[
+   stop('second','artverus-2','1','101'),stop('ten','artverus-1','10','101'),
+   stop('two-high','artverus-1','2','1203'),stop('two-low','artverus-1','2','308'),
+   stop('tomorrow','artverus-1','1','901',tomorrow)
+  ]}));
+  localStorage.setItem(legacyKey,JSON.stringify([{
+   id:'old-stop',address:'대구 동구 화랑로108길 42',addressDetail:'2동 102호',
+   schedule:[{date:today,products:['green']}]
+  }]));
+  deliveryTab.click();
+  const displayedAddresses=()=>[...results.querySelectorAll('.admin-card h5')].map(el=>el.textContent).join('|');
+  check('오늘 배송은 이전 형식 예약을 포함해 단지와 동·호수를 숫자순으로 배치',
+   results.querySelectorAll('.admin-complex').length===2&&displayedAddresses()==='2동 102호|2동 308호|2동 1203호|10동 101호|1동 101호'&&
+   summary.textContent.includes('남은 배송 5건'));
+  const routeControl=()=>results.querySelector('[data-delivery="current:two-low:'+today+'"]');
+  const routeCard=routeControl().closest('.admin-card');
+  check('배송 요청사항과 전화 링크를 메뉴를 펼치지 않고 확인',
+   routeCard.querySelector('.admin-note').textContent.includes('경비실 <앞>')&&
+   routeCard.querySelector('a').getAttribute('href')==='tel:01012345678'&&!routeCard.querySelector('details').open);
+  const complete=routeCard.querySelector('[data-complete-delivery]');
+  complete.click();
+  check('완료 버튼이 상태와 남은 건수를 갱신',
+   routeControl().value==='delivered'&&read(deliveryKey,{})['current:two-low:'+today]==='delivered'&&
+   !routeControl().closest('.admin-card').querySelector('[data-complete-delivery]')&&summary.textContent.includes('남은 배송 4건 · 완료 1건'));
+  routeControl().value='pending';
+  routeControl().dispatchEvent(new Event('change',{bubbles:true}));
+  check('상태 선택으로 완료를 되돌릴 수 있음',routeControl().value==='pending'&&summary.textContent.includes('남은 배송 5건 · 완료 0건'));
+  printDelivery.click();
+  check('날짜별 배송 목록을 인쇄할 수 있음',!printDelivery.disabled&&printCalls===2);
+  filter.elements.date.value=tomorrow;
+  filter.elements.date.dispatchEvent(new Event('input',{bubbles:true}));
+  check('배송 탭에서 다른 날짜 선택 가능',displayedAddresses()==='1동 901호');
+  filter.reset();
+  check('배송 필터 초기화는 오늘 날짜로 복귀',filter.elements.date.value===today&&results.querySelectorAll('.admin-card').length===5);
+  prepTab.click();
+  check('오늘 준비 탭으로 돌아오면 내일 배송분과 인쇄를 바로 표시',
+   prepDate.value===tomorrow&&!prepPanel.hidden&&deliveryPanel.hidden&&prepMenuNames().join('|')==='김자반'&&!printPrep.disabled);
   check('JS 오류 없음',qaErrors.length===0);
  }catch(error){checks.push({name:String(error),ok:false});}
  const pre=document.createElement('pre');

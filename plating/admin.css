@@ -3,7 +3,11 @@
 .admin-heading h1 { margin: .2rem 0; font-size: clamp(1.9rem,5vw,3rem); }
 .admin-heading .secondary { text-align: center; }
 .admin-notice { padding: .8rem 1rem; border-radius: 10px; background: #edf1e5; }
-.admin-panel { background: white; border: 1px solid var(--line); border-radius: 16px; padding: clamp(12px,3vw,24px); margin-top: 1.5rem; }
+.admin-tabs { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: .25rem; max-width: 24rem; margin-top: 1.25rem; padding: .25rem; border-radius: 12px; background: #e8ede2; }
+.admin-tabs button { min-height: 44px; border: 0; border-radius: 9px; padding: .4rem .6rem; background: transparent; color: var(--green); font-weight: 650; }
+.admin-tabs button[aria-selected="true"] { background: var(--green); color: white; }
+.admin-tabs button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.admin-panel { background: white; border: 1px solid var(--line); border-radius: 16px; padding: clamp(12px,3vw,24px); margin-top: .85rem; }
 .admin-panel h2 { margin-top: 0; }
 .admin-prep-controls { display: flex; flex-wrap: wrap; align-items: end; gap: .65rem; }
 .admin-prep-controls label { margin: 0; font-size: .8rem; font-weight: 600; }
@@ -24,29 +28,42 @@
 .admin-filter input, .admin-filter select, .admin-card select { display: block; width: 100%; min-width: 0; margin-top: .25rem; min-height: 42px; padding: .4rem .5rem; font: inherit; }
 .admin-filter button { min-height: 42px; }
 .admin-summary { margin: 1rem 0; font-weight: 650; color: var(--green); }
+.admin-delivery-summary { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: .55rem; margin: 1rem 0; }
+.admin-delivery-summary .admin-summary { margin: 0; }
+.admin-delivery-summary button { min-height: 42px; padding: .4rem .7rem; }
+.admin-delivery-summary button:disabled { opacity: .5; cursor: default; }
 #admin-message:empty { display: none; }
 #admin-message { background: #edf1e5; border-radius: 6px; padding: .5rem .7rem; }
 .admin-day { margin-top: 1.25rem; }
 .admin-day h3 { margin: 0 0 .45rem; font-size: 1rem; }
+.admin-complex h4 { margin: .9rem 0 .45rem; font-size: .85rem; color: var(--green); }
 .admin-card { background: #fbfcf8; border: 1px solid var(--line); border-radius: 10px; padding: .8rem; margin: .55rem 0; }
-.admin-card-heading h4 { margin: 0; font-size: .98rem; }
-.admin-card-heading p { margin: .2rem 0 0; font-size: .82rem; }
+.admin-card[data-state="delivered"] { background: #eef3e9; border-color: #b8c8ad; }
+.admin-card-heading { align-items: flex-start; }
+.admin-card-heading h5 { margin: 0; font-size: 1rem; overflow-wrap: anywhere; }
+.admin-contact { display: flex; flex-wrap: wrap; gap: .15rem .5rem; margin: .25rem 0 0; font-size: .82rem; overflow-wrap: anywhere; }
+.admin-contact a { color: var(--green); text-decoration: underline; text-underline-offset: .18em; white-space: nowrap; }
+.admin-card-actions { display: flex; align-items: flex-end; flex-wrap: wrap; gap: .45rem; }
+.admin-card-actions button { min-height: 44px; padding: .4rem .65rem; }
 .admin-card-heading label { font-size: .74rem; margin: 0; }
-.admin-card-heading select { min-height: 38px; }
+.admin-card-heading select { min-height: 44px; }
+.admin-print-state { display: none; }
 .admin-card details { margin-top: .6rem; font-size: .85rem; }
 .admin-menu { padding: .32rem 0; border-bottom: 1px solid var(--line); }
 .admin-menu strong { white-space: nowrap; }
-.admin-note { white-space: pre-wrap; overflow-wrap: anywhere; }
+.admin-note { margin: .6rem 0; padding: .4rem .55rem; border-left: 3px solid var(--accent); background: #faf0e4; font-size: .85rem; white-space: pre-wrap; overflow-wrap: anywhere; }
 @media (max-width: 780px) { .admin-filter { grid-template-columns: repeat(2,minmax(0,1fr)); } }
+@media (max-width: 560px) { .admin-card-heading { flex-direction: column; gap: .5rem; } }
 @media (max-width: 390px) { .admin-heading .secondary { padding: .5rem; } }
 
 @page { size: A4; margin: 12mm; }
 @media print {
   body { background: white; color: black; }
   .admin-page { max-width: none; padding: 0; }
-  .admin-heading, .admin-notice, .admin-deliveries, .admin-prep-controls { display: none; }
-  .admin-prep { margin: 0; border: 0; border-radius: 0; padding: 0; }
-  .admin-prep h2 { margin-bottom: .35rem; font-size: 19pt; }
+  .admin-heading, .admin-notice, .admin-tabs, .admin-prep-controls, .admin-filter,
+  .admin-delivery-summary button, #admin-message, .admin-card-actions { display: none; }
+  .admin-panel { margin: 0; border: 0; border-radius: 0; padding: 0; }
+  .admin-panel h2 { margin-bottom: .35rem; font-size: 19pt; }
   .admin-prep .admin-summary, .admin-prep-scope { color: black; }
   .admin-prep-table { font-size: 10pt; }
   .admin-prep-table th, .admin-prep-table td { border-bottom: 1px solid #aaa; }
@@ -55,4 +72,8 @@
   .admin-prep-table .admin-prep-group { break-after: avoid; }
   .admin-prep-table .admin-prep-check { display: table-cell; width: 3rem; }
   .admin-prep-check span { display: inline-block; width: 11pt; height: 11pt; border: 1px solid; vertical-align: middle; }
+  .admin-day h3, .admin-complex h4 { break-after: avoid; }
+  .admin-card, .admin-card[data-state="delivered"] { break-inside: avoid; background: white; border-color: #aaa; }
+  .admin-print-state { display: block; margin: 0; color: black; font-size: 9pt; }
+  .admin-note { background: white; }
 }
