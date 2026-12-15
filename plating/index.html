@@ -1,19 +1,19 @@
 <!doctype html>
-<html lang="ko"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="description" content="용계역 푸르지오 아츠베르 1·2단지에 아침 배송하는 플레팅 샐러드와 마른반찬 정기구독"><title>PLATING · 매일의 건강을 플레이팅하다</title><link rel="stylesheet" href="style.css?v=6"><script defer src="products.js?v=7"></script><script defer src="delivery-config.js"></script><script defer src="subscription.js?v=7"></script><script defer src="views.js"></script></head>
-<body><div class="announcement">용계역 푸르지오 아츠베르에서 먼저 시작합니다 · 오전 7시 전 문 앞 배송</div><header><a class="logo" href="index.html">PLATING<span>플레팅</span></a><nav aria-label="주 메뉴"><a href="index.html?page=menu">이번 달의 메뉴</a><a href="index.html?page=subscribe">정기구독</a><a href="index.html?page=history">나의 구독 <span id="count">0</span></a></nav><a class="header-cta" href="index.html?page=subscribe">건강한 일상 시작하기 ↗</a></header>
+<html lang="ko"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="description" content="용계역 푸르지오 아츠베르 1·2단지에 아침 배송하는 플레팅 샐러드와 마른반찬 날짜 지정 예약"><title>PLATING · 매일의 건강을 플레이팅하다</title><link rel="stylesheet" href="style.css?v=6"><link rel="stylesheet" href="order.css?v=8"><script defer src="products.js?v=8"></script><script defer src="delivery-config.js"></script><script defer src="order.js?v=8"></script><script defer src="views.js?v=8"></script></head>
+<body><div class="announcement">용계역 푸르지오 아츠베르에서 먼저 시작합니다 · 오전 7시 전 문 앞 배송</div><header><a class="logo" href="index.html">PLATING<span>플레팅</span></a><nav aria-label="주 메뉴"><a href="index.html?page=order">메뉴 예약</a><a href="index.html?page=history">예약 내역 <span id="count">0</span></a></nav><a class="header-cta" href="index.html?page=order">원하는 날짜 고르기 ↗</a></header>
 <main><section class="hero" data-page="home">
   <div class="hero-copy">
     <p class="eyebrow">용계역 푸르지오 아츠베르 1·2단지 전용 배송</p>
     <h1>가까운 곳부터,<br><em>신선한 아침</em>을.</h1>
     <p class="hero-description">아츠베르 1·2단지에만 배달해 배송비와 배송 인건비를 줄였습니다. 아낀 비용으로 좋은 식재료를 쓰고, 샐러드와 마른반찬을 부담 없는 가격에 전해드려요.</p>
-    <a class="button" href="index.html?page=subscribe">아침 구독 예약하기 <span>↗</span></a>
+    <a class="button" href="index.html?page=order">달력에서 메뉴 담기 <span>↗</span></a>
   </div>
   <div class="hero-image"><img src="assets/photo-1512621776951-a57141f2eefd.jpg" alt="싱싱한 채소와 다채로운 재료로 만든 샐러드"></div>
 </section>
 <section class="section" data-page="home" aria-labelledby="home-sides-title">
   <div class="section-heading">
     <div><h2 id="home-sides-title">밥상에 바로 곁들이는 마른반찬</h2><p>반찬만 예약하거나 샐러드와 함께 받아보세요.</p></div>
-    <a class="secondary" href="index.html?page=menu">월간 식단 보기 ↗</a>
+    <a class="secondary" href="index.html?page=order">월간 식단 보기 ↗</a>
   </div>
   <div class="product-grid" id="home-side-products"></div>
   <p class="small muted">메뉴와 가격은 예시이며, 사진은 연출 이미지입니다.</p>
@@ -27,116 +27,100 @@
   <!-- 실제 단체사진을 받으면 img에 src를 지정하고 figure의 hidden을 제거합니다. -->
   <figure class="farm-team" hidden><img alt="플레팅 가족과 직원들이 함께 일하는 모습" loading="lazy"></figure>
 </section>
-<section class="section monthly-page" id="monthly-page" data-page="menu" hidden><div class="page-intro"><p class="eyebrow">한 달의 맛있는 리듬</p><h1>이번 달의 메뉴</h1><p>샐러드와 반찬의 배송일별 구성 예시를 미리 확인하세요.</p></div><label class="menu-type-label">보고 싶은 식단 <select id="calendar-category"><option value="salad">샐러드</option><option value="side">반찬</option></select></label><div class="calendar-toolbar"><div class="month-navigation"><button type="button" id="previous-month" aria-label="이전 달">←</button><h2 id="calendar-title" aria-live="polite"></h2><button type="button" id="next-month" aria-label="다음 달">→</button></div><button class="secondary" id="current-month" type="button">이번 달</button></div><div class="calendar-legend"><span>● 월·수·금 구독 출고</span><span>화·목·토·일은 배송하지 않습니다.</span></div><div class="calendar-scroll" tabindex="0" aria-label="월간 식단 달력, 작은 화면에서는 좌우로 스크롤하세요"><table class="menu-calendar"><caption class="sr-only">월간 일별 샐러드 식단</caption><thead><tr><th scope="col">월</th><th scope="col">화</th><th scope="col">수</th><th scope="col">목</th><th scope="col">금</th><th scope="col">토</th><th scope="col">일</th></tr></thead><tbody id="calendar-body"></tbody></table></div><p class="small muted">월·수·금 출고일에만 메뉴를 자동 편성한 과제용 식단입니다. 샐러드와 반찬 수량은 구독 화면에서 고를 수 있습니다. 아래 상품 상세에서 재료와 영양정보를 확인하세요.</p><a class="button calendar-cta" href="index.html?page=subscribe">요일 선택하고 구독하기 ↗</a></section><section class="section" id="menu" data-page="menu" hidden><div class="section-heading"><div><p class="eyebrow">정성을 담은 오늘의 메뉴</p><h2>맛있게, 가볍게, 균형 있게.</h2></div><p>샐러드와 반찬 메뉴를 살펴보세요.</p></div><div class="filters" id="filters" aria-label="상품 카테고리"></div><div class="product-grid" id="products"></div><p class="small muted">상품 및 영양정보는 과제용 샘플입니다. 사진은 연출 이미지로 실제 구성과 다를 수 있습니다.</p></section>
-<section class="subscription-section" id="subscribe" data-page="subscribe" hidden>
-  <div class="reservation-intro">
-    <p class="eyebrow">용계역 푸르지오 아츠베르 1·2단지</p>
-    <h1>정기구독 예약</h1>
-    <p>샐러드와 마른반찬을 함께 예약하면 선택한 배송일 아침에 한 번에 받아보실 수 있어요.</p>
-  </div>
-  <form id="subscription-form">
-    <div class="form-main">
-      <section class="reservation-step" aria-labelledby="reservation-products">
-        <h2 id="reservation-products">상품과 수량</h2>
-        <fieldset class="plan-field">
-          <legend class="sr-only">구독 구성</legend>
-          <div class="option-grid reservation-choices">
-            <label class="option-card"><input type="radio" name="orderType" value="salad" checked><span><strong>샐러드만</strong><small>2~4팩</small></span></label>
-            <label class="option-card"><input type="radio" name="orderType" value="side"><span><strong>반찬만</strong><small>3~6팩</small></span></label>
-            <label class="option-card"><input type="radio" name="orderType" value="both"><span><strong>샐러드 + 반찬</strong><small>수량 각각 선택</small></span></label>
+<section class="order-page" id="order" data-page="order" hidden aria-labelledby="order-title">
+  <div class="order-layout">
+    <div class="order-column">
+      <div class="order-intro">
+        <p class="eyebrow">아츠베르 1·2단지 · 평일 오전 7시 전 배송</p>
+        <h1 id="order-title">원하는 날에 골라 담기</h1>
+        <p>날짜를 누르면 그날의 메뉴가 모두 담겨요. 메뉴를 하나씩 담을 수도 있어요.</p>
+      </div>
+      <div class="order-calendar-card">
+        <div class="order-calendar-top">
+          <div class="order-categories" role="group" aria-label="식단 종류">
+            <button type="button" data-order-category="side" aria-pressed="true">반찬 <small>하루 5종</small></button>
+            <button type="button" data-order-category="salad" aria-pressed="false">샐러드</button>
           </div>
-        </fieldset>
-        <div class="reservation-quantity-grid">
-          <div class="reservation-quantity" id="salad-pack-options">
-            <label for="salad-packs">샐러드</label>
-            <select id="salad-packs" name="saladPacks" aria-describedby="salad-pack-allocation" required></select>
-            <p class="small" id="salad-pack-allocation"></p>
-          </div>
-          <div class="reservation-quantity" id="side-pack-options" hidden>
-            <label for="side-packs">마른반찬</label>
-            <select id="side-packs" name="sidePacks" aria-describedby="side-pack-allocation" required disabled></select>
-            <p class="small" id="side-pack-allocation"></p>
-          </div>
+          <button type="button" id="order-this-month" class="secondary">이번 달</button>
         </div>
-        <p class="small muted">선택한 수량은 배송일마다 적용됩니다. 두 종류를 함께 주문하면 배송 일정도 함께 적용됩니다.</p>
-      </section>
-
-      <section class="reservation-step" aria-labelledby="reservation-delivery">
-        <h2 id="reservation-delivery">배송 일정</h2>
-        <p class="small muted">월·수·금 오전 7시 전 문 앞에 배송합니다.</p>
-        <fieldset class="plan-field"><legend>주당 배송 횟수</legend><div class="option-grid frequency-options">
-          <label class="option-card"><input type="radio" name="frequency" value="1"><span><strong>주 1회</strong></span></label>
-          <label class="option-card"><input type="radio" name="frequency" value="2" checked><span><strong>주 2회</strong></span></label>
-          <label class="option-card"><input type="radio" name="frequency" value="3"><span><strong>주 3회</strong></span></label>
-        </div></fieldset>
-        <fieldset class="plan-field"><legend>배송 요일 <span id="weekday-hint" class="muted small"></span></legend><div class="option-grid weekday-options">
-          <label class="option-card"><input type="checkbox" name="weekday" value="1" checked><span><strong>월요일</strong></span></label>
-          <label class="option-card"><input type="checkbox" name="weekday" value="3" checked><span><strong>수요일</strong></span></label>
-          <label class="option-card"><input type="checkbox" name="weekday" value="5"><span><strong>금요일</strong></span></label>
-        </div></fieldset>
-        <fieldset class="plan-field"><legend>구독 기간</legend><div class="option-grid week-options">
-          <label class="option-card"><input type="radio" name="weeks" value="1"><span><strong>1주</strong></span></label>
-          <label class="option-card"><input type="radio" name="weeks" value="2"><span><strong>2주</strong></span></label>
-          <label class="option-card"><input type="radio" name="weeks" value="3"><span><strong>3주</strong></span></label>
-          <label class="option-card"><input type="radio" name="weeks" value="4" checked><span><strong>4주</strong></span></label>
-        </div></fieldset>
-        <fieldset class="plan-field start-calendar" aria-describedby="start-calendar-help">
-          <legend>이용 시작일</legend>
-          <p id="start-calendar-help" class="small muted">선택한 배송 요일 중에서 첫 배송일을 골라 주세요.</p>
-          <input type="hidden" name="start">
-          <div class="start-calendar-header">
-            <button type="button" class="secondary" id="start-previous" aria-label="이전 달">←</button>
-            <h3 id="start-calendar-month" aria-live="polite"></h3>
-            <button type="button" class="secondary" id="start-next" aria-label="다음 달">→</button>
-          </div>
-          <div class="start-calendar-grid" aria-labelledby="start-calendar-month">
-            <div class="start-calendar-week" aria-hidden="true"><span>월</span><span>화</span><span>수</span><span>목</span><span>금</span><span>토</span><span>일</span></div>
-            <div class="start-calendar-days" id="start-calendar-days"></div>
-          </div>
-          <p class="small" id="start-calendar-selection" aria-live="polite"></p>
-        </fieldset>
-        <fieldset class="allergen-panel">
-          <legend>확인할 알레르기 성분 <span class="muted small">선택한 성분이 포함된 상품을 표시합니다.</span></legend>
-          <div id="allergens" class="check-row"></div>
-          <div id="allergy-warning" class="allergy-warning" role="status" aria-live="polite" hidden></div>
-        </fieldset>
-        <details class="reservation-menu-review" id="reservation-menu-review">
-          <summary id="reservation-menu-title">배송일별 메뉴 확인·변경</summary>
-          <p class="small muted">날짜와 상품별로 기본 식단을 유지하거나 대체 메뉴를 고를 수 있어요. 메뉴와 가격은 예시입니다.</p>
-          <div id="schedule"></div>
+        <div class="order-month">
+          <button type="button" class="secondary" id="order-previous" aria-label="이전 달">←</button>
+          <h2 id="order-month-title" aria-live="polite"></h2>
+          <button type="button" class="secondary" id="order-next" aria-label="다음 달">→</button>
+        </div>
+        <div class="calendar-context">
+          <p id="order-calendar-hint">월~금 배송 · 표시 가격은 예시입니다.</p>
+          <button type="button" id="show-past-menu" class="text-button" aria-pressed="false">지난 날짜 메뉴 보기</button>
+        </div>
+        <div class="order-weekdays" aria-hidden="true"><span>월</span><span>화</span><span>수</span><span>목</span><span>금</span></div>
+        <div id="order-days" class="order-days" aria-labelledby="order-month-title"></div>
+        <details class="order-allergens">
+          <summary>알레르기 성분 확인</summary>
+          <p class="small muted">선택한 성분이 들어 있는 메뉴에는 달력과 장바구니에 표시해요.</p>
+          <div id="order-allergen-options" class="check-row"></div>
         </details>
-        <p class="form-error" id="menu-error" role="alert"></p>
-      </section>
-
-      <section class="reservation-step" aria-labelledby="reservation-address">
-        <h2 id="reservation-address">배송받을 정보</h2>
-        <div class="form-grid">
-          <label>이름<input name="customer" required maxlength="40" autocomplete="name" placeholder="받으시는 분 성함"></label>
-          <label>휴대전화 번호 (배송 완료 문자용)<input name="phone" type="tel" required pattern="01[016789]-?[0-9]{3,4}-?[0-9]{4}" autocomplete="tel" placeholder="010-1234-5678"></label>
-        </div>
-        <section class="delivery-check" aria-labelledby="delivery-title">
-          <h3 id="delivery-title">용계역 푸르지오 아츠베르</h3>
-          <label for="delivery-complex">배송받을 단지</label>
-          <select id="delivery-complex" name="complex" required><option value="">단지를 선택해 주세요</option></select>
-          <div class="form-grid">
-            <label>아파트 동<input name="building" inputmode="numeric" required pattern="[0-9]{1,4}" maxlength="4" placeholder="예: 101"></label>
-            <label>호수<input name="unit" inputmode="numeric" required pattern="[0-9]{1,5}" maxlength="5" placeholder="예: 1203"></label>
-          </div>
-          <label class="delivery-notes-label">배송 요청사항 (선택)<textarea name="deliveryNotes" rows="3" maxlength="300" placeholder="예: 문 오른쪽에 놓아 주세요."></textarea></label>
-        </section>
-      </section>
+        <details class="order-allergens">
+          <summary>상품 사진과 재료 보기</summary>
+          <div id="order-catalog" class="order-catalog"></div>
+          <p class="small muted">사진은 연출 이미지입니다.</p>
+        </details>
+      </div>
     </div>
-    <aside class="summary" aria-labelledby="reservation-summary">
-      <h2 id="reservation-summary">예약 요약</h2>
-      <p id="summary-title" class="summary-plan"></p>
-      <div id="summary-lines"></div>
-      <div class="total"><span>예상 결제금액</span><strong id="total">0원</strong></div>
-      <p class="small muted">배송비 무료 · 결제 및 문자 발송 기능은 준비 중입니다.</p>
-      <label class="consent"><input name="consent" type="checkbox" required> 이 브라우저에 이름, 휴대전화 번호, 배송지, 요청사항과 예약 내역을 저장하는 데 동의합니다.</label>
-      <button class="button" type="submit" id="submit-button">예약 내역 저장하기 ↗</button>
-      <button class="text-button" type="button" id="cancel-edit" hidden>수정 취소</button>
-      <p id="form-message" role="status"></p>
-    </aside>
-  </form>
+    <div id="order-cart-dock">
+      <aside class="order-cart" id="order-cart" aria-labelledby="cart-title">
+        <div class="cart-heading">
+          <h2 id="cart-title">장바구니 <span id="cart-count">0</span></h2>
+          <button class="secondary cart-mobile-close" id="close-mobile-cart" type="button" aria-label="장바구니 닫기">닫기</button>
+        </div>
+        <div class="cart-edit-note" id="cart-edit-note" hidden>
+          <span>저장한 예약을 수정하고 있어요.</span>
+          <button class="text-button" id="cancel-order-edit" type="button">수정 취소</button>
+        </div>
+        <div class="cart-portion-bar">
+          <button id="cart-all-portion" class="secondary" type="button" aria-pressed="false" disabled>전체 1.5배 담기</button>
+          <span>양과 가격 모두 1.5배</span>
+        </div>
+        <div id="order-cart-items" class="order-cart-items"></div>
+        <div class="cart-footer">
+          <div class="cart-total"><span>예상 주문 금액</span><strong id="cart-total">0원</strong></div>
+          <p id="cart-delivery-count" class="small muted"></p>
+          <button type="button" id="open-checkout" class="button" disabled>배송 정보 입력 ↗</button>
+        </div>
+      </aside>
+    </div>
+  </div>
+  <button type="button" class="mobile-cart-button" id="open-mobile-cart"><span>장바구니 · <span id="mobile-cart-count">0개</span></span><strong id="mobile-cart-total">0원</strong><span aria-hidden="true">↑</span></button>
+  <p id="cart-status" class="sr-only" role="status"></p>
+  <p id="cart-error" class="form-error" role="alert"></p>
 </section>
-<section class="section" id="history" data-page="history" hidden><div class="section-heading"><div><p class="eyebrow">함께 만드는 꾸준한 일상</p><h2>나의 구독 내역</h2></div><span class="small muted">현재 브라우저에 저장된 내역만 표시됩니다.</span></div><p id="history-status" class="history-status" role="status"></p><div id="subscriptions"></div></section><section class="reviews-section" data-page="home" aria-label="이용후기"><div class="section-heading"><div><p class="eyebrow">식탁 위에 쌓이는 이야기</p><h2>각자의 일상, 같은 플레팅.</h2></div></div><div class="reviews-window" tabindex="0" aria-label="자동으로 흐르는 이용후기. 끊김 없이 계속 재생됩니다."><div class="reviews-track" id="reviews-track"></div></div></section><section class="closing" data-page="home"><p>잘 먹는 일이, 나를 돌보는 일이 되도록.</p><a href="index.html?page=subscribe">플레팅과 함께 시작하기 ↗</a></section></main><footer><a class="logo" href="index.html">PLATING</a><p>매일의 건강을 플레이팅하다.</p><span>과제용 데모 · 실제 판매 및 결제 서비스가 아닙니다.</span><small>© 2026 PLATING</small></footer><dialog id="delete-dialog"><h3>구독을 취소하고 삭제할까요?</h3><p>삭제한 내역은 복구할 수 없습니다.</p><div class="radio-row"><button id="keep-subscription" class="secondary">유지하기</button><button id="confirm-delete" class="button">취소 및 삭제</button></div></dialog></body></html>
+<section class="section" id="history" data-page="history" hidden><div class="section-heading"><div><p class="eyebrow">함께 만드는 꾸준한 일상</p><h2>나의 예약 내역</h2></div><span class="small muted">현재 브라우저에 저장된 내역만 표시됩니다.</span></div><p id="history-status" class="history-status" role="status"></p><div id="subscriptions"></div></section><section class="reviews-section" data-page="home" aria-label="이용후기"><div class="section-heading"><div><p class="eyebrow">식탁 위에 쌓이는 이야기</p><h2>각자의 일상, 같은 플레팅.</h2></div></div><div class="reviews-window" tabindex="0" aria-label="자동으로 흐르는 이용후기. 끊김 없이 계속 재생됩니다."><div class="reviews-track" id="reviews-track"></div></div></section><section class="closing" data-page="home"><p>잘 먹는 일이, 나를 돌보는 일이 되도록.</p><a href="index.html?page=order">플레팅과 함께 시작하기 ↗</a></section></main><footer><a class="logo" href="index.html">PLATING</a><p>매일의 건강을 플레이팅하다.</p><span>과제용 데모 · 실제 판매 및 결제 서비스가 아닙니다.</span><small>© 2026 PLATING</small></footer><dialog id="delete-dialog"><h3>저장한 예약을 삭제할까요?</h3><p>삭제한 내역은 복구할 수 없습니다.</p><div class="radio-row"><button id="keep-subscription" class="secondary">유지하기</button><button id="confirm-delete" class="button">취소 및 삭제</button></div></dialog>
+<dialog class="order-dialog" id="mobile-cart-dialog" aria-labelledby="cart-title"></dialog>
+<dialog class="order-dialog checkout-dialog" id="checkout-dialog" aria-labelledby="checkout-title">
+  <div class="checkout-heading">
+    <h2 id="checkout-title">배송받을 정보</h2>
+    <button class="secondary" id="close-checkout" type="button" aria-label="배송 정보 창 닫기">닫기</button>
+  </div>
+  <p id="checkout-order-summary"></p>
+  <p class="small muted">아래 배송 정보는 장바구니에 담은 모든 날짜에 적용됩니다.</p>
+  <form id="checkout-form">
+    <div class="form-grid">
+      <label>이름<input name="customer" required maxlength="40" autocomplete="name"></label>
+      <label>휴대전화 번호<input name="phone" type="tel" required pattern="01[016789]-?[0-9]{3,4}-?[0-9]{4}" maxlength="13" placeholder="010-1234-5678" autocomplete="tel-national"></label>
+    </div>
+    <section class="delivery-check" aria-labelledby="delivery-title">
+      <h3 id="delivery-title">용계역 푸르지오 아츠베르</h3>
+      <label for="delivery-complex">단지</label>
+      <select id="delivery-complex" name="complex" required><option value="">단지를 선택해 주세요</option></select>
+      <div class="form-grid">
+        <label>아파트 동<input name="building" inputmode="numeric" required pattern="[0-9]{1,4}" maxlength="4" placeholder="예: 101"></label>
+        <label>호수<input name="unit" inputmode="numeric" required pattern="[0-9]{1,5}" maxlength="5" placeholder="예: 1203"></label>
+      </div>
+      <label class="delivery-notes-label">배송 요청사항 (선택)<textarea name="deliveryNotes" rows="2" maxlength="300" placeholder="예: 문 오른쪽에 놓아 주세요."></textarea></label>
+    </section>
+    <label class="consent"><input name="consent" type="checkbox" required> 이름, 휴대전화 번호, 배송지, 요청사항과 예약 내역을 이 브라우저에 저장하는 데 동의합니다.</label>
+    <p class="small muted">예약 내역은 이 브라우저에만 저장됩니다. 실제 결제와 문자 발송은 진행되지 않습니다.</p>
+    <button class="button" type="submit" id="save-order">예약 내역 저장 ↗</button>
+    <p id="checkout-error" class="form-error" role="alert"></p>
+  </form>
+</dialog>
+</body></html>

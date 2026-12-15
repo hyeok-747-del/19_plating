@@ -32,17 +32,19 @@ PRODUCTS.push(
 );
 // 반찬 구독 화면용 샘플. 실제 판매 메뉴와 가격 확정 후 교체합니다.
 PRODUCTS.push(
- {id:'anchovy-stir-fry',category:'side',name:'잔멸치볶음',price:4900,description:'잔멸치를 볶아 식사 때 조금씩 곁들이기 좋은 반찬입니다.',image:photo('side-anchovy-stir-fry'),badge:'마른반찬 예시',weight:80,ingredients:[['잔멸치','샘플'],['참깨','샘플']],allergens:['생선','참깨'],nutrition:[245,14,26,10,9,650],query:'멸치'},
- {id:'seaweed-flakes',category:'side',name:'김자반',price:3900,description:'고소한 김을 밥 위에 가볍게 얹어 먹을 수 있는 반찬입니다.',image:photo('side-seaweed-flakes'),badge:'마른반찬 예시',weight:50,ingredients:[['김','샘플'],['참깨','샘플']],allergens:['참깨'],nutrition:[220,15,7,15,4,310],query:'김'},
- {id:'dried-squid',category:'side',name:'진미채 간장볶음',price:4900,description:'진미채를 간장 양념에 볶아 밥과 함께 먹기 좋은 반찬입니다.',image:photo('side-dried-squid'),badge:'마른반찬 예시',weight:100,ingredients:[['진미채','샘플'],['간장','샘플'],['참깨','샘플']],allergens:['오징어','대두','밀','참깨'],nutrition:[245,23,22,7,12,690],query:'오징어'}
+ {id:'anchovy-stir-fry',category:'side',name:'잔멸치볶음',price:3500,description:'잔멸치를 볶아 식사 때 조금씩 곁들이기 좋은 반찬입니다.',image:photo('side-anchovy-stir-fry'),badge:'마른반찬 예시',weight:80,ingredients:[['잔멸치','샘플'],['참깨','샘플']],allergens:['생선','참깨'],nutrition:[245,14,26,10,9,650],query:'멸치'},
+ {id:'seaweed-flakes',category:'side',name:'김자반',price:2900,description:'고소한 김을 밥 위에 가볍게 얹어 먹을 수 있는 반찬입니다.',image:photo('side-seaweed-flakes'),badge:'마른반찬 예시',weight:50,ingredients:[['김','샘플'],['참깨','샘플']],allergens:['참깨'],nutrition:[220,15,7,15,4,310],query:'김'},
+ {id:'dried-squid',category:'side',name:'진미채 간장볶음',price:3900,description:'진미채를 간장 양념에 볶아 밥과 함께 먹기 좋은 반찬입니다.',image:photo('side-dried-squid'),badge:'마른반찬 예시',weight:100,ingredients:[['진미채','샘플'],['간장','샘플'],['참깨','샘플']],allergens:['오징어','대두','밀','참깨'],nutrition:[245,23,22,7,12,690],query:'오징어'},
+ {id:'braised-black-beans',category:'side',name:'콩자반',price:2900,description:'검은콩을 간장에 조린 고소하고 짭조름한 밑반찬입니다.',image:photo('side-black-beans'),badge:'마른반찬 예시',weight:90,ingredients:[['검은콩','샘플'],['간장','샘플'],['참깨','샘플']],allergens:['대두','밀','참깨'],nutrition:[160,20,9,5,8,360],query:'검은콩'},
+ {id:'braised-burdock',category:'side',name:'우엉조림',price:3200,description:'채 썬 우엉을 간장 양념에 조려 아삭하게 씹히는 밑반찬입니다.',image:photo('side-burdock'),badge:'밑반찬 예시',weight:100,ingredients:[['우엉','샘플'],['간장','샘플'],['참깨','샘플']],allergens:['대두','밀','참깨'],nutrition:[118,24,2,2,10,350],query:'우엉'},
+ {id:'dried-radish',category:'side',name:'무말랭이무침',price:3000,description:'말린 무에 매콤한 양념을 더한 꼬들꼬들한 반찬입니다.',image:photo('side-dried-radish'),badge:'마른반찬 예시',weight:100,ingredients:[['무말랭이','샘플'],['고춧가루','샘플'],['간장','샘플'],['참깨','샘플']],allergens:['대두','밀','참깨'],nutrition:[100,21,2,2,9,520],query:'말린 무'},
+ {id:'dried-shrimp',category:'side',name:'건새우볶음',price:3600,description:'작은 건새우를 고소하게 볶아 밥과 곁들이기 좋은 반찬입니다.',image:photo('side-dried-shrimp'),badge:'마른반찬 예시',weight:80,ingredients:[['건새우','샘플'],['간장','샘플'],['참깨','샘플']],allergens:['새우','대두','밀','참깨'],nutrition:[202,12,21,8,5,610],query:'마른 새우'}
 );
 const SUBSCRIPTION_NAMES={salad:'샐러드',side:'반찬'};
-const SALAD_REPLACEMENT_IDS=['green','tofu','pumpkin'];
-const SIDE_MENU_CYCLE=[['anchovy-stir-fry','seaweed-flakes'],['dried-squid','anchovy-stir-fry'],['seaweed-flakes','dried-squid']];
+const SIDE_MENU_CYCLE=PRODUCTS.filter(product=>product.category==='side').map(product=>product.id);
 // 식재료에 명시된 토마토도 알레르기 확인 목록에 반영합니다.
 PRODUCTS.forEach(product=>{if(product.ingredients.some(([name])=>name.includes('토마토'))&&!product.allergens.includes('토마토'))product.allergens.push('토마토');});
-// 구독 출고 가능 요일: 월·수·금
-const SHIPPING_DAYS=[1,3,5];
+const SHIPPING_DAYS=[1,2,3,4,5];
 const CATEGORIES={salad:'샐러드',side:'반찬',juice:'주스·음료',sandwich:'샌드위치',lunch:'도시락'};
 const ALLERGENS=['우유','달걀','밀','대두','견과류','생선','새우','토마토','참깨','오징어'];
 const money=value=>new Intl.NumberFormat('ko-KR').format(value)+'원';
@@ -50,24 +52,19 @@ const escapeHTML=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<
 const nutritionLabels=['칼로리','탄수화물','단백질','지방','당류','나트륨'];
 const nutritionUnits=['kcal','g','g','g','g','mg'];
 
-/* 날짜 기반 결정적 편성: 달력과 구독 모두 이 함수를 사용합니다.
-   같은 날짜는 항상 같은 두 메뉴를 반환합니다. 샐러드 상품을 추가하면 편성에도 반영됩니다. */
-// 4주·12출고 순환 식단: 단백질 중심 메뉴와 채소·곡물 중심 메뉴를 조합합니다.
-// 전문 식단 처방이 아닌 과제용 샘플이며, 영양값은 제품별 샘플입니다.
+// 같은 배송일에는 항상 같은 메뉴가 나오도록 평일 순서대로 편성합니다.
 const MENU_CYCLE=[['green','chicken'],['tofu','sweetpotato'],['egg','mushroom'],['salmon','chickpea'],['shrimp','pumpkin'],['bulgogi','beet'],['chicken','chickpea'],['tofu','beet'],['egg','pumpkin'],['salmon','sweetpotato'],['shrimp','mushroom'],['bulgogi','green']];
 function menuForDate(dateString,category='salad'){
- const date=new Date(dateString+'T12:00:00');
- const ordinal=Math.floor(Date.UTC(date.getFullYear(),date.getMonth(),date.getDate())/86400000);
- const monday=ordinal-((date.getDay()+6)%7);
- const week=Math.floor((monday-4)/7); // 1970-01-05 월요일을 공통 기준일로 사용
- const slot={1:0,3:1,5:2}[date.getDay()]??0;
- const index=((week*3+slot)%MENU_CYCLE.length+MENU_CYCLE.length)%MENU_CYCLE.length;
- const cycle=category==='side'?SIDE_MENU_CYCLE:MENU_CYCLE;
- return [...cycle[index%cycle.length]];
-}
-function nextWeekdayDate(startString,weekday){
- const date=new Date((startString||new Date().toLocaleDateString('sv-SE'))+'T12:00:00');
- while(date.getDay()!==weekday)date.setDate(date.getDate()+1);
- return `${date.getFullYear()}-${String(date.getMonth()+1).padStart(2,'0')}-${String(date.getDate()).padStart(2,'0')}`;
+ const date=new Date(dateString+'T00:00:00Z');
+ const weekday=date.getUTCDay();
+ if(!SHIPPING_DAYS.includes(weekday))return [];
+ const ordinal=Math.floor(date.getTime()/86400000);
+ const week=Math.floor((ordinal-4)/7); // 1970-01-05 월요일
+ const deliveryIndex=week*5+weekday-1;
+ const position=(index,length)=>((index%length)+length)%length;
+ if(category==='side'){
+  return Array.from({length:5},(_,index)=>SIDE_MENU_CYCLE[position(deliveryIndex*2+index,SIDE_MENU_CYCLE.length)]);
+ }
+ return MENU_CYCLE[position(deliveryIndex,MENU_CYCLE.length)];
 }
 

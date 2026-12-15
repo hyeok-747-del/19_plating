@@ -6,13 +6,11 @@
 
 `main` 브랜치의 `plating/` 변경사항은 GitHub Actions를 통해 GitHub Pages로 자동 배포됩니다.
 
-HTML·CSS·Vanilla JavaScript로 만든 건강식 정기구독 웹앱입니다.
+HTML·CSS·Vanilla JavaScript로 만든 날짜 지정 식단 예약 웹앱입니다.
 
-- **첫 번째 페이지** `plating/index.html`: 월·수·금 식단 캘린더, 구독 신청·조회·수정·삭제(localStorage), 배송받을 단지 선택
-- **두 번째 페이지** `plating/detail.html`: 상품 상세와 USDA FoodData Central API 영양정보 조회
-- 샐러드 12종·주스/음료 8종, 알레르기 경고와 대체 샐러드 2팩 선택
-- 주 1·2·3회 및 1·2·3·4주 플랜, 배송일·팩 수·금액 계산
-- PC·모바일 반응형 디자인
+- **첫 번째 페이지** `plating/index.html`에서 월~금 식단 달력을 보고 날짜나 메뉴를 직접 담습니다.
+- 반찬 5종, 샐러드 2종을 날짜별로 편성합니다. 장바구니는 두 종류를 구분해 표시하고 개별 메뉴 및 전체 1.5배 선택을 지원합니다.
+- **두 번째 페이지** `plating/detail.html`에는 상품 상세와 USDA FoodData Central 영양정보가 표시됩니다.
 
 ## 실행
 
@@ -26,4 +24,4 @@ USDA 영양정보는 공식 DEMO_KEY로 조회하거나 개인 키를 입력할 
 
 `qa_check.py`는 Python과 로컬 Chrome을 사용하는 기능 검사 도구입니다.
 
-과제용 서비스이며 실제 결제는 진행하지 않습니다. 이름·연락처·구독 내역은 브라우저 localStorage에 저장합니다.
+과제용 서비스이며 실제 결제는 진행하지 않습니다. 장바구니와 예약 내역은 브라우저 localStorage에 저장합니다.
