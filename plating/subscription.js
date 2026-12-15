@@ -1,160 +1,614 @@
-/* 상품 데이터와 구독 데이터는 분리합니다. 개인정보는 이 브라우저 localStorage에만 저장합니다. */
-const STORAGE_KEY='plating.subscriptions.v1';
-const form=document.querySelector('#subscription-form');
-let subscriptions=[], editingId=null, pendingDelete=null, schedule=[];
-const field=name=>form.elements.namedItem(name);
-const complexInput=field('complex');
+/* 예약 정보는 이 브라우저의 localStorage에 저장합니다. */
+const STORAGE_KEY = 'plating.subscriptions.v1';
+const PACK_CHOICES = {salad:[2,3,4], side:[3,4,5,6]};
+const ORDER_TYPES = {salad:['salad'], side:['side'], both:['salad','side']};
+const WEEKDAY_NAMES = {1:'월요일', 3:'수요일', 5:'금요일'};
+const productById = new Map(PRODUCTS.map(product => [product.id, product]));
+const form = document.querySelector('#subscription-form');
+const field = name => form.elements.namedItem(name);
+const complexInput = field('complex');
+const packInputs = {salad:field('saladPacks'), side:field('sidePacks')};
+const weekdaysInputs = [...form.querySelectorAll('[name="weekday"]')];
+const scheduleBox = document.querySelector('#schedule');
+const menuReview = document.querySelector('#reservation-menu-review');
+const startCalendarDays = document.querySelector('#start-calendar-days');
+const menuOverrides = new Map();
+let subscriptions = [];
+let schedule = [];
+let editingId = null;
+let pendingDelete = null;
+
 for(const complex of DELIVERY_COMPLEXES){
- complexInput.add(new Option(complex.name,complex.id));
+ complexInput.add(new Option(complex.name, complex.id));
 }
+for(const [category,counts] of Object.entries(PACK_CHOICES)){
+ const input = packInputs[category];
+ const placeholder = new Option('수량 선택', '');
+ placeholder.disabled = true;
+ input.add(placeholder);
+ counts.forEach((count,index) => input.add(new Option(count+'팩', String(count), index===0, index===0)));
+}
+document.querySelector('#allergens').innerHTML = ALLERGENS.map(allergen =>
+ `<label><input type="checkbox" name="allergy" value="${allergen}">${allergen}</label>`
+).join('');
+
+function notify(message){
+ document.querySelector('#form-message').textContent = message;
+}
+
+try{
+ const saved = JSON.parse(localStorage.getItem(STORAGE_KEY)||'[]');
+ if(!Array.isArray(saved))throw Error();
+ subscriptions = saved.filter(record => record&&typeof record.id==='string'&&record.customer&&record.address&&record.phone&&Array.isArray(record.schedule));
+}catch{
+ notify('저장 내역을 읽지 못했습니다. 브라우저 저장소 설정을 확인해 주세요.');
+}
+
+function persist(next){
+ try{
+  localStorage.setItem(STORAGE_KEY,JSON.stringify(next));
+ }catch{
+  notify('저장 공간이 부족하거나 저장이 차단되었습니다. 브라우저 설정을 확인해 주세요.');
+  return false;
+ }
+ subscriptions = next;
+ renderHistory();
+ return true;
+}
+
 function selectedComplex(){
- return DELIVERY_COMPLEXES.find(complex=>complex.id===complexInput.value);
+ return DELIVERY_COMPLEXES.find(complex => complex.id===complexInput.value);
 }
 function savedComplex(record){
- const verifiedAddress=record.deliveryVerification?.address||record.address||'';
- const address=verifiedAddress.trim().replace(/^대구 /,'대구광역시 ');
- return DELIVERY_COMPLEXES.find(complex=>complex.id===record.complexId)||
-  DELIVERY_COMPLEXES.find(complex=>complex.address===address);
+ const address = (record.deliveryVerification?.address||record.address||'').trim().replace(/^대구 /,'대구광역시 ');
+ return DELIVERY_COMPLEXES.find(complex => complex.id===record.complexId)||
+  DELIVERY_COMPLEXES.find(complex => complex.address===address);
 }
-const localDate=date=>`${date.getFullYear()}-${String(date.getMonth()+1).padStart(2,'0')}-${String(date.getDate()).padStart(2,'0')}`;
-const tomorrow=new Date(); tomorrow.setDate(tomorrow.getDate()+1);
-const earliestStart=localDate(tomorrow);
-let startCalendarMonth=new Date(tomorrow.getFullYear(),tomorrow.getMonth(),1);
-const startCalendarDays=document.querySelector('#start-calendar-days');
-function notify(message){document.querySelector('#form-message').textContent=message;}
-try{const saved=JSON.parse(localStorage.getItem(STORAGE_KEY)||'[]'); if(!Array.isArray(saved))throw Error(); subscriptions=saved.filter(s=>s&&typeof s.id==='string'&&Array.isArray(s.schedule)&&s.customer&&s.address&&s.phone);}
-catch{notify('저장 내역을 읽지 못했습니다. 브라우저 저장소 설정을 확인해 주세요.');}
-function persist(next){try{localStorage.setItem(STORAGE_KEY,JSON.stringify(next)); subscriptions=next; renderHistory(); return true;}catch{notify('저장 공간이 부족하거나 저장이 차단되었습니다. 브라우저 설정을 확인해 주세요.');return false;}}
-document.querySelector('#allergens').innerHTML=ALLERGENS.map(a=>`<label><input type="checkbox" name="allergy" value="${a}">${a}</label>`).join('');
+
+function savedOrder(record){
+ if(record.planVersion===6)return {quantities:record.quantities, rows:record.schedule};
+ const category = record.category==='side'?'side':'salad';
+ const savedCount = Number(record.packsPerShipment);
+ const count = PACK_CHOICES[category].includes(savedCount)?savedCount:2;
+ return {
+  quantities:{[category]:count},
+  rows:record.schedule.map(({date,custom,products}) => ({date,menus:{[category]:{custom,products}}}))
+ };
+}
+
+function settings(){
+ const orderType = field('orderType').value;
+ return {
+  quantities:Object.fromEntries(ORDER_TYPES[orderType].map(category => [category,Number(packInputs[category].value)])),
+  frequency:Number(field('frequency').value),
+  weeks:Number(field('weeks').value),
+  weekdays:weekdaysInputs.filter(input => input.checked).map(input => Number(input.value)),
+  start:field('start').value,
+  allergies:[...form.querySelectorAll('[name="allergy"]:checked')].map(input => input.value)
+ };
+}
+
+function packsInSlot(quantity,slot,menuCount=2){
+ return Math.floor(quantity/menuCount)+Number(slot<quantity%menuCount);
+}
+
+function menuPortions(menu,quantity){
+ return menu.products.map((id,slot) => ({id,packs:packsInSlot(quantity,slot,menu.products.length)}));
+}
+
+function priceForMenu(menu,quantity){
+ return menuPortions(menu,quantity).reduce((sum,{id,packs}) => sum+(productById.get(id)?.price||0)*packs,0);
+}
+
+function orderTotals(rows,quantities){
+ return Object.entries(quantities).map(([category,quantity]) => ({
+  category,
+  quantity,
+  packs:quantity*rows.length,
+  price:rows.reduce((sum,row) => sum+priceForMenu(row.menus[category],quantity),0)
+ }));
+}
+
+function totalPrice(rows,quantities=settings().quantities){
+ return orderTotals(rows,quantities).reduce((sum,item) => sum+item.price,0);
+}
+
+function orderLabel(quantities){
+ return Object.keys(quantities).map(category => SUBSCRIPTION_NAMES[category]).join(' + ');
+}
+
 function renderProducts(category='all'){
- document.querySelector('#filters').innerHTML=[['all','전체 메뉴'],...Object.entries(SUBSCRIPTION_NAMES)].map(([id,name])=>`<button type="button" data-category="${id}" class="${id===category?'active':''}" aria-pressed="${id===category}">${name}${id==='all'?` <small>${PRODUCTS.filter(p=>p.category in SUBSCRIPTION_NAMES).length}</small>`:''}</button>`).join('');
- document.querySelector('#products').innerHTML=PRODUCTS.filter(p=>p.category in SUBSCRIPTION_NAMES&&(category==='all'||p.category===category)).map(p=>`<article class="product-card"><a class="product-image" href="detail.html?id=${p.id}">${p.image?`<img src="${p.image}" alt="${p.name}" loading="lazy">`:''}<span class="badge">${p.badge}</span><span class="round-arrow">↗</span></a><div class="product-meta"><span>${CATEGORIES[p.category]}</span><span>${p.nutrition[0]} kcal</span></div><h3><a href="detail.html?id=${p.id}">${p.name}</a></h3><p>${p.description}</p><div class="product-bottom"><strong>${money(p.price)}</strong><a href="detail.html?id=${p.id}" aria-label="${p.name} 상세정보">상세정보 ↗</a></div></article>`).join('');
+ const catalog = PRODUCTS.filter(product => Object.hasOwn(SUBSCRIPTION_NAMES,product.category));
+ document.querySelector('#filters').innerHTML = [['all','전체 메뉴'],...Object.entries(SUBSCRIPTION_NAMES)].map(([id,name]) =>
+  `<button type="button" data-category="${id}" class="${id===category?'active':''}" aria-pressed="${id===category}">${name}${id==='all'?` <small>${catalog.length}</small>`:''}</button>`
+ ).join('');
+ document.querySelector('#products').innerHTML = catalog.filter(product => category==='all'||product.category===category).map(product =>
+  `<article class="product-card">
+    <a class="product-image" href="detail.html?id=${product.id}">
+      ${product.image?`<img src="${product.image}" alt="${product.name}" loading="lazy">`:''}
+      <span class="badge">${product.badge}</span><span class="round-arrow">↗</span>
+    </a>
+    <div class="product-meta"><span>${CATEGORIES[product.category]}</span><span>${product.nutrition[0]} kcal</span></div>
+    <h3><a href="detail.html?id=${product.id}">${product.name}</a></h3><p>${product.description}</p>
+    <div class="product-bottom"><strong>${money(product.price)}</strong><a href="detail.html?id=${product.id}" aria-label="${product.name} 상세정보">상세정보 ↗</a></div>
+  </article>`
+ ).join('');
 }
-document.querySelector('#filters').addEventListener('click',e=>{const button=e.target.closest('[data-category]');if(button)renderProducts(button.dataset.category);});
-const WEEKDAY_NAMES={1:'월요일',3:'수요일',5:'금요일'};
-function saladPackCount(category,value){
- const count=Number(value);
- return category==='salad'&&[3,4].includes(count)?count:2;
+
+document.querySelector('#filters').addEventListener('click',event=>{
+ const button = event.target.closest('[data-category]');
+ if(button)renderProducts(button.dataset.category);
+});
+
+const localDate = date => `${date.getFullYear()}-${String(date.getMonth()+1).padStart(2,'0')}-${String(date.getDate()).padStart(2,'0')}`;
+const tomorrow = new Date();
+tomorrow.setDate(tomorrow.getDate()+1);
+const earliestStart = localDate(tomorrow);
+const shortDate = new Intl.DateTimeFormat('ko-KR',{month:'long',day:'numeric',weekday:'short'});
+let startCalendarMonth = new Date(tomorrow.getFullYear(),tomorrow.getMonth(),1);
+
+function selectedDaysLabel(days){
+ return days.map(day => WEEKDAY_NAMES[day]).filter(Boolean).join(' · ')||'요일을 선택해 주세요';
 }
-function packsForMenus(menuIds,count){
- return [...menuIds,...menuIds.slice(0,Math.max(0,count-2))];
+
+// 첫 배송일부터 7일씩 계산해 선택한 요일마다 한 번씩 배송합니다.
+function deliveryDates(config){
+ if(!config.start||!config.weekdays.length)return [];
+ const firstDate = new Date(config.start+'T12:00:00');
+ if(Number.isNaN(firstDate.getTime()))return [];
+ const dates = [];
+ for(let offset=0;offset<config.weeks*7;offset++){
+  const day = new Date(firstDate);
+  day.setDate(day.getDate()+offset);
+  if(config.weekdays.includes(day.getDay()))dates.push(localDate(day));
+ }
+ return dates;
 }
-function settings(){const category=field('category').value;return {category,packsPerShipment:saladPackCount(category,field('packsPerShipment').value),frequency:Number(field('frequency').value),weeks:Number(field('weeks').value),weekdays:[...form.querySelectorAll('[name="weekday"]:checked')].map(x=>Number(x.value)).sort((a,b)=>a-b),start:field('start').value,allergies:[...form.querySelectorAll('[name="allergy"]:checked')].map(x=>x.value)};}
-function selectedDaysLabel(days){return days.map(day=>WEEKDAY_NAMES[day]).join(' · ')||'요일을 선택해 주세요';}
-// 첫 선택 요일부터 7일씩 계산하여 매주 선택한 모든 요일에 정확히 한 번씩 출고합니다.
-function deliveryDates(config){if(!config.start||!config.weekdays.length)return [];const start=new Date(config.start+'T12:00:00');if(Number.isNaN(start.getTime()))return [];while(!config.weekdays.includes(start.getDay()))start.setDate(start.getDate()+1);const dates=[];for(let offset=0;offset<config.weeks*7;offset++){const day=new Date(start);day.setDate(day.getDate()+offset);if(config.weekdays.includes(day.getDay()))dates.push(localDate(day));}return dates;}
+
 function showStartMonth(date){
- const day=new Date(date+'T12:00:00');
- startCalendarMonth=new Date(day.getFullYear(),day.getMonth(),1);
+ const day = new Date(date+'T12:00:00');
+ startCalendarMonth = new Date(day.getFullYear(),day.getMonth(),1);
 }
+
 function alignStartToWeekdays(){
- const {start,weekdays}=settings();
+ const {start,weekdays} = settings();
  if(!weekdays.length){
-  field('start').value='';
+  field('start').value = '';
   return;
  }
- const date=new Date((start||earliestStart)+'T12:00:00');
- while(!weekdays.includes(date.getDay()))date.setDate(date.getDate()+1);
- field('start').value=localDate(date);
+ const firstPossibleDay = start>=earliestStart?start:earliestStart;
+ field('start').value = weekdays.map(day => nextWeekdayDate(firstPossibleDay,day)).sort()[0];
  showStartMonth(field('start').value);
 }
-function canChooseStartDay(value,weekdays){
- const day=new Date(value+'T12:00:00').getDay();
- return value>=earliestStart&&SHIPPING_DAYS.includes(day)&&weekdays.includes(day);
+
+function canChooseStartDay(date,weekdays){
+ const day = new Date(date+'T12:00:00').getDay();
+ return date>=earliestStart&&SHIPPING_DAYS.includes(day)&&weekdays.includes(day);
 }
-function renderStartCalendar(){
- const {start,weekdays}=settings();
- const year=startCalendarMonth.getFullYear(),month=startCalendarMonth.getMonth();
- const offset=(startCalendarMonth.getDay()+6)%7;
- const count=new Date(year,month+1,0).getDate();
- const focusedDay=startCalendarDays.contains(document.activeElement)?document.activeElement.dataset.startDay:null;
- document.querySelector('#start-calendar-month').textContent=startCalendarMonth.toLocaleDateString('ko-KR',{year:'numeric',month:'long'});
- document.querySelector('#start-previous').disabled=localDate(startCalendarMonth)<=earliestStart.slice(0,7)+'-01';
- startCalendarDays.innerHTML='<span aria-hidden="true"></span>'.repeat(offset)+Array.from({length:count},(_,index)=>{
-  const date=new Date(year,month,index+1);
-  const value=localDate(date);
-  const available=canChooseStartDay(value,weekdays);
-  const label=date.toLocaleDateString('ko-KR',{month:'long',day:'numeric',weekday:'long'});
-  return `<button type="button" data-start-day="${value}" aria-label="${label}" aria-pressed="${value===start}" ${available?'':'disabled'}>${index+1}</button>`;
+
+function renderStartCalendar({start,weekdays}){
+ const year = startCalendarMonth.getFullYear();
+ const month = startCalendarMonth.getMonth();
+ const offset = (startCalendarMonth.getDay()+6)%7;
+ const count = new Date(year,month+1,0).getDate();
+ const focusedDay = startCalendarDays.contains(document.activeElement)?document.activeElement.dataset.startDay:null;
+ document.querySelector('#start-calendar-month').textContent = startCalendarMonth.toLocaleDateString('ko-KR',{year:'numeric',month:'long'});
+ document.querySelector('#start-previous').disabled = localDate(startCalendarMonth)<=earliestStart.slice(0,7)+'-01';
+ startCalendarDays.innerHTML = '<span aria-hidden="true"></span>'.repeat(offset)+Array.from({length:count},(_,index)=>{
+  const date = new Date(year,month,index+1);
+  const value = localDate(date);
+  const label = date.toLocaleDateString('ko-KR',{month:'long',day:'numeric',weekday:'long'});
+  return `<button type="button" data-start-day="${value}" aria-label="${label}" aria-pressed="${value===start}" ${canChooseStartDay(value,weekdays)?'':'disabled'}>${index+1}</button>`;
  }).join('');
  if(focusedDay)startCalendarDays.querySelector(`[data-start-day="${focusedDay}"]:not(:disabled)`)?.focus({preventScroll:true});
- const selected=start?new Date(start+'T12:00:00').toLocaleDateString('ko-KR',{year:'numeric',month:'long',day:'numeric',weekday:'long'}):'';
- document.querySelector('#start-calendar-selection').textContent=selected?'첫 배송일 · '+selected:'배송 요일과 이용 시작일을 선택해 주세요.';
+ document.querySelector('#start-calendar-selection').textContent = start
+  ? '첫 배송일 · '+new Date(start+'T12:00:00').toLocaleDateString('ko-KR',{year:'numeric',month:'long',day:'numeric',weekday:'long'})
+  : '배송 요일과 이용 시작일을 선택해 주세요.';
 }
+
 function changeStartMonth(offset){
- startCalendarMonth=new Date(startCalendarMonth.getFullYear(),startCalendarMonth.getMonth()+offset,1);
- renderStartCalendar();
+ startCalendarMonth = new Date(startCalendarMonth.getFullYear(),startCalendarMonth.getMonth()+offset,1);
+ renderStartCalendar(settings());
 }
+
 document.querySelector('#start-previous').addEventListener('click',()=>changeStartMonth(-1));
 document.querySelector('#start-next').addEventListener('click',()=>changeStartMonth(1));
 startCalendarDays.addEventListener('click',event=>{
- const day=event.target.closest('button[data-start-day]');
+ const day = event.target.closest('button[data-start-day]');
  if(!day||!canChooseStartDay(day.dataset.startDay,settings().weekdays))return;
- field('start').value=day.dataset.startDay;
+ field('start').value = day.dataset.startDay;
  rebuild();
 });
-function isReplacementAllowed(id,category){
- return category!=='salad'||SALAD_REPLACEMENT_IDS.includes(id);
+
+function overrideKey(date,category){
+ return date+'-'+category;
 }
+
+function isReplacementAllowed(id,category){
+ return productById.get(id)?.category===category&&(category!=='salad'||SALAD_REPLACEMENT_IDS.includes(id));
+}
+
+function matchingAllergens(product,allergies){
+ return product.allergens.filter(allergen => allergies.includes(allergen));
+}
+
+function replacementProducts(category,allergies=settings().allergies){
+ return PRODUCTS.filter(product => isReplacementAllowed(product.id,category)&&!matchingAllergens(product,allergies).length);
+}
+
+function menuConflicts(ids,allergies){
+ return [...new Set(ids)].flatMap(id=>{
+  const product = productById.get(id);
+  const allergens = matchingAllergens(product,allergies);
+  return allergens.length?[{product,allergens}]:[];
+ });
+}
+
+function conflictList(conflicts){
+ return conflicts.map(({product,allergens}) =>
+  `<li><strong>${escapeHTML(product.name)}</strong> · ${escapeHTML(allergens.join(', '))}</li>`
+ ).join('');
+}
+
+function hasUnavailableReplacement(){
+ return schedule.some(row => Object.entries(row.menus).some(([category,menu]) =>
+  menu.custom&&menu.products.some(id => !isReplacementAllowed(id,category))
+ ));
+}
+
 function validationMessage(config){
- if(config.weekdays.length!==config.frequency)return `주 ${config.frequency}회 플랜에 맞춰 요일을 ${config.frequency}개 선택해 주세요. (현재 ${config.weekdays.length}개)`;
- if(schedule.some(row=>row.custom&&row.products.some(id=>!isReplacementAllowed(id,config.category)))){
-  return '기존 대체 샐러드 중 변경이 필요한 메뉴가 있습니다. 해당 날짜에서 대체 메뉴를 다시 고르거나 기본 식단을 선택해 주세요.';
+ for(const [category,count] of Object.entries(config.quantities)){
+  const choices = PACK_CHOICES[category];
+  if(!choices.includes(count)){
+   return `${SUBSCRIPTION_NAMES[category]} 수량을 배송일마다 ${choices[0]}~${choices.at(-1)}팩 중에서 골라 주세요.`;
+  }
+ }
+ if(config.weekdays.length!==config.frequency){
+  return `주 ${config.frequency}회 플랜에 맞춰 요일을 ${config.frequency}개 선택해 주세요.`;
+ }
+ if(!schedule.length)return '이용 시작일을 선택해 주세요.';
+ if(hasUnavailableReplacement()){
+  return '이전에 선택한 대체 샐러드 중 변경이 필요한 메뉴가 있습니다. 배송일별 메뉴에서 다시 골라 주세요.';
  }
  return '';
 }
-// 알레르기는 경고만 표시하며 신청 가능 여부에 영향을 주지 않습니다.
-function allergyConflicts(config){return schedule.flatMap(row=>row.products.map(id=>({date:row.date,product:PRODUCTS.find(p=>p.id===id)}))).filter(item=>item.product.allergens.some(a=>config.allergies.includes(a)));}
-function renderAllergyWarning(config){const conflicts=allergyConflicts(config);const box=document.querySelector('#allergy-warning');box.classList.toggle('has-conflicts',conflicts.length>0);box.hidden=!config.allergies.length;box.innerHTML=conflicts.length?`<strong>알레르기 반응을 유발할 수 있는 성분이 포함되어 있습니다.</strong><p>선택한 출고 식단에 ${[...new Set(conflicts.flatMap(item=>item.product.allergens.filter(a=>config.allergies.includes(a))))].map(escapeHTML).join(', ')} 성분이 포함되어 있습니다. 해당 성분에 알레르기가 있는 분은 섭취에 주의해 주세요. 다른 분께 전달할 수 있으므로 구매는 계속 진행할 수 있습니다.</p><ul>${[...new Set(conflicts.map(item=>item.product.id))].map(id=>`<li>${escapeHTML(PRODUCTS.find(p=>p.id===id).name)}</li>`).join('')}</ul>`:'<strong>현재 출고 식단에서 선택한 성분은 확인되지 않았습니다.</strong><p>등록된 재료 기준의 안내입니다. 상세 원재료와 제조 환경을 함께 확인해 주세요.</p>';}
 
-function rebuild(preserve=true){const config=settings();const previous=schedule;schedule=deliveryDates(config).map(date=>{const old=preserve?previous.find(row=>row.date===date):null;return old?.custom&&old.products.every(id=>PRODUCTS.some(p=>p.id===id&&p.category===config.category))?{date,custom:true,products:[...old.products]}:{date,custom:false,products:menuForDate(date,config.category)};});const message=validationMessage(config);document.querySelector('#weekday-hint').textContent=`${config.frequency}개 선택 · 현재 ${config.weekdays.length}개 선택`;document.querySelector('#menu-error').textContent=message;document.querySelector('#submit-button').disabled=!!message||!schedule.length||!selectedComplex();form.querySelectorAll('[name="weekday"]').forEach(input=>{input.disabled=config.frequency===SHIPPING_DAYS.length||(!input.checked&&config.weekdays.length>=config.frequency);});renderStartCalendar();renderWeeklyMenu();renderSchedule();renderAllergyWarning(config);}
-function renderWeeklyMenu(){const config=settings();document.querySelector('#salad-pack-options').hidden=config.category!=='salad';document.querySelector('#weekly-pack-count').textContent=`출고 1회당 ${config.packsPerShipment}팩`;document.querySelector('#weekly-menu').innerHTML=SHIPPING_DAYS.map(day=>{const selected=config.weekdays.includes(Number(day));const first=schedule.find(row=>new Date(row.date+'T12:00:00').getDay()===Number(day));const date=first?.date||nextWeekdayDate(config.start,Number(day));const menuIds=first?.products||menuForDate(date,config.category);const products=menuIds.map(id=>PRODUCTS.find(p=>p.id===id));return `<article class="weekly-menu-card ${selected?'is-selected':''}"><div class="weekday-title"><h4>${WEEKDAY_NAMES[day]}</h4><span>${date.slice(5).replace('-','.')} ${selected?'출고':'미리보기'}</span></div>${products.map((p,slot)=>`<a class="weekly-dish" href="detail.html?id=${p.id}">${p.image?`<img src="${p.image}" alt="${p.name}" loading="lazy">`:''}<div><strong>${p.name}</strong><small>${p.nutrition[0]} kcal · ${money(p.price)} · ${slot<config.packsPerShipment-2?2:1}팩</small></div></a>`).join('')}<p class="weekly-allergy">알레르기: ${[...new Set(products.flatMap(p=>p.allergens))].join(', ')||'등록 성분 없음'}</p><div class="weekly-price"><span>${config.packsPerShipment}팩 / 1회 출고</span><strong>${money(totalPrice([{products:menuIds}],config.packsPerShipment))}</strong></div></article>`;}).join('');}
-// 샐러드 대체 메뉴는 준비 가능한 목록에서 확인 성분을 제외합니다.
-function replacementProducts(){const config=settings();return PRODUCTS.filter(p=>p.category===config.category&&isReplacementAllowed(p.id,config.category)&&!p.allergens.some(a=>config.allergies.includes(a)));}
-function renderSchedule(){
- const config=settings(),safe=replacementProducts();
- document.querySelector('#schedule').innerHTML=schedule.length?schedule.map((row,index)=>{
-  const products=row.products.map(id=>PRODUCTS.find(p=>p.id===id));
-  const packs=packsForMenus(products,config.packsPerShipment);
-  const conflicts=[...new Set(products)].flatMap(product=>{
-   const allergens=product.allergens.filter(allergen=>config.allergies.includes(allergen));
-   return allergens.length?[`<li><strong>${escapeHTML(product.name)}</strong> · ${escapeHTML(allergens.join(', '))}</li>`]:[];
-  });
-  return `<article class="shipment-choice ${conflicts.length?'has-allergen':''}"><div class="shipment-heading"><strong>${row.date.slice(5).replace('-','.')} ${WEEKDAY_NAMES[new Date(row.date+'T12:00:00').getDay()]}</strong><span>${SUBSCRIPTION_NAMES[config.category]} ${packs.length}팩 · ${money(packs.reduce((sum,p)=>sum+p.price,0))}</span></div><div class="meal-mode-options"><label><input type="radio" name="meal-mode-${index}" data-meal-mode="${index}" value="default" ${!row.custom?'checked':''}> 기본 식단 그대로</label><label><input type="radio" name="meal-mode-${index}" data-meal-mode="${index}" value="custom" ${row.custom?'checked':''} ${config.category==='salad'&&!safe.length&&!row.custom?'disabled':''}> 대체 메뉴 선택</label></div>${row.custom?`<div class="replacement-selects">${products.map((selected,slot)=>{const allowed=isReplacementAllowed(selected.id,config.category);const options=allowed&&!safe.some(p=>p.id===selected.id)?[selected,...safe]:safe;return `<label>${slot+1}번째 메뉴 (${slot<config.packsPerShipment-2?2:1}팩)<select data-meal-row="${index}" data-meal-slot="${slot}">${allowed?'':'<option value="" selected disabled>대체 메뉴를 다시 선택해 주세요</option>'}${options.map(p=>`<option value="${p.id}" ${p.id===selected.id?'selected':''}>${p.name} · ${money(p.price)}${p.allergens.some(a=>config.allergies.includes(a))?' ⚠ 확인 성분 포함':''}</option>`).join('')}</select></label>`;}).join('')}</div><button type="button" class="text-button" data-copy-meal="${index}" ${isReplacementAllowed(row.products[0],config.category)?'':'disabled'}>두 번째도 첫 번째와 같은 메뉴로 받기</button><p class="small muted">등록 성분 기준으로 대체 후보를 안내합니다.</p>`:`<div class="default-meals">${products.map((p,slot)=>`<a href="detail.html?id=${p.id}">${p.name} · ${slot<config.packsPerShipment-2?2:1}팩</a>`).join('<span>+</span>')}</div>`}${conflicts.length?`<div class="shipment-allergy"><strong>⚠ 확인한 알레르기 성분이 포함된 메뉴</strong><ul>${conflicts.join('')}</ul><span>해당 성분에 알레르기가 있다면 대체 메뉴를 확인해 주세요.</span></div>`:''}<p class="shipment-nutrition">${packs.length}팩 합계 ${packs.reduce((sum,p)=>sum+p.nutrition[0],0)} kcal · 단백질 ${packs.reduce((sum,p)=>sum+p.nutrition[2],0)}g <span>(샘플값)</span></p></article>`;
- }).join(''):'<p class="small muted">배송 요일을 선택하면 출고 일정이 표시됩니다.</p>';updateTotal();
+function renderProductChoices(config){
+ for(const [category,input] of Object.entries(packInputs)){
+  const active = Object.hasOwn(config.quantities,category);
+  const count = config.quantities[category];
+  document.querySelector('#'+category+'-pack-options').hidden = !active;
+  input.disabled = !active;
+  document.querySelector('#'+category+'-pack-allocation').textContent = count
+   ? `첫째 메뉴 ${packsInSlot(count,0)}팩 · 둘째 메뉴 ${packsInSlot(count,1)}팩`
+   : '배송 1회 기준 수량을 골라 주세요.';
+ }
 }
-document.querySelector('#schedule').addEventListener('change',event=>{
- const target=event.target;
- if(target.dataset.mealMode!==undefined){const row=schedule[Number(target.dataset.mealMode)];row.custom=target.value==='custom';if(row.custom){const safe=replacementProducts();const preferred=row.products.map(id=>safe.find(p=>p.id===id)).filter(Boolean);const fallback=preferred[0]||safe[0];if(fallback)row.products=row.products.map(id=>safe.some(p=>p.id===id)?id:fallback.id);}else row.products=menuForDate(row.date,settings().category);rebuild();}
- if(target.dataset.mealRow!==undefined&&isReplacementAllowed(target.value,settings().category)){schedule[Number(target.dataset.mealRow)].products[Number(target.dataset.mealSlot)]=target.value;rebuild();}
+
+function renderAllergyWarning(config){
+ const ids = schedule.flatMap(row => Object.values(row.menus).flatMap(menu => menu.products));
+ const conflicts = menuConflicts(ids,config.allergies);
+ const box = document.querySelector('#allergy-warning');
+ box.hidden = !config.allergies.length;
+ box.classList.toggle('has-conflicts',conflicts.length>0);
+ box.innerHTML = conflicts.length
+  ? `<strong>선택하신 알레르기 성분이 들어 있는 메뉴</strong><ul>${conflictList(conflicts)}</ul><p>배송일별 메뉴에서 해당 날짜의 구성과 대체 메뉴를 확인할 수 있어요.</p>`
+  : '<strong>현재 식단에 등록된 성분 중 선택한 성분은 확인되지 않았습니다.</strong><p>상품 상세의 원재료와 제조 환경을 확인해 주세요.</p>';
+}
+
+function renderReplacementFields(menu,quantity,category,key,choices,allergies){
+ const selects = menuPortions(menu,quantity).map(({id,packs},slot)=>{
+  const selected = productById.get(id);
+  const allowed = isReplacementAllowed(id,category);
+  const options = allowed&&!choices.includes(selected)?[selected,...choices]:choices;
+  const placeholder = allowed?'':'<option value="" selected disabled>메뉴를 다시 선택해 주세요</option>';
+  return `<label>${slot+1}번째 메뉴 (${packs}팩)
+    <select id="menu-${key}-slot-${slot}" data-menu-slot="${slot}">
+      ${placeholder}${options.map(product =>
+       `<option value="${product.id}" ${product.id===id?'selected':''}>${escapeHTML(product.name)} · ${money(product.price)}${matchingAllergens(product,allergies).length?' ⚠ 확인 성분 포함':''}</option>`
+      ).join('')}
+    </select></label>`;
+ }).join('');
+ return `<div class="replacement-selects">${selects}</div>
+  <button type="button" class="text-button" id="menu-${key}-copy" data-copy-meal
+    ${isReplacementAllowed(menu.products[0],category)?'':'disabled'}>두 번째도 같은 메뉴로 받기</button>`;
+}
+
+function renderShipmentMenu(date,category,menu,quantity,conflicts,choices,allergies){
+ const key = overrideKey(date,category);
+ const heading = `<h4>${SUBSCRIPTION_NAMES[category]}</h4>`;
+ if(!quantity)return `<section class="shipment-menu" data-meal-category="${category}">${heading}<p class="small muted">배송 수량을 골라 주세요.</p></section>`;
+ const portions = menuPortions(menu,quantity);
+ const energy = portions.reduce((sum,{id,packs}) => sum+productById.get(id).nutrition[0]*packs,0);
+ const protein = portions.reduce((sum,{id,packs}) => sum+productById.get(id).nutrition[2]*packs,0);
+ const label = `${shortDate.format(new Date(date+'T12:00:00'))} ${SUBSCRIPTION_NAMES[category]} 메뉴`;
+ const menuOptions = menu.custom
+  ? renderReplacementFields(menu,quantity,category,key,choices,allergies)
+  : `<div class="default-meals">${portions.map(({id,packs}) =>
+     `<a href="detail.html?id=${id}">${escapeHTML(productById.get(id).name)} · ${packs}팩</a>`
+    ).join('')}</div>`;
+ return `<section class="shipment-menu" data-meal-category="${category}">
+  <div class="shipment-menu-heading">${heading}<span>${quantity}팩</span></div>
+  <div class="meal-mode-options" role="group" aria-label="${label}">
+   <label><input type="radio" id="menu-${key}-default" name="menu-${key}" data-menu-mode value="default" ${menu.custom?'':'checked'}> 기본 식단</label>
+   <label><input type="radio" id="menu-${key}-custom" name="menu-${key}" data-menu-mode value="custom" ${menu.custom?'checked':''} ${!choices.length&&!menu.custom?'disabled':''}> 대체 메뉴</label>
+  </div>
+  ${menuOptions}
+  ${!choices.length?`<p class="small muted">선택하신 성분을 제외한 대체 메뉴가 없어요.</p>`:''}
+  ${conflicts.length?`<div class="shipment-allergy"><strong>⚠ 확인한 알레르기 성분이 포함된 메뉴</strong><ul>${conflictList(conflicts)}</ul></div>`:''}
+  <p class="shipment-nutrition">${quantity}팩 합계 ${energy} kcal · 단백질 ${protein}g <span>(샘플값)</span></p>
+ </section>`;
+}
+
+function renderSchedule(config=settings()){
+ const {quantities,allergies} = config;
+ const categories = Object.keys(quantities);
+ const choices = Object.fromEntries(categories.map(category => [category,replacementProducts(category,allergies)]));
+ const focusId = scheduleBox.contains(document.activeElement)?document.activeElement.id:'';
+ scheduleBox.innerHTML = schedule.length?schedule.map(row=>{
+  const conflicts = Object.fromEntries(categories.map(category => [category,menuConflicts(row.menus[category].products,allergies)]));
+  const price = categories.reduce((sum,category) => sum+priceForMenu(row.menus[category],quantities[category]),0);
+  return `<article class="shipment-choice ${Object.values(conflicts).some(items => items.length)?'has-allergen':''}" data-delivery-date="${row.date}">
+   <div class="shipment-heading"><h3><time datetime="${row.date}">${shortDate.format(new Date(row.date+'T12:00:00'))}</time></h3><span>${money(price)}</span></div>
+   ${categories.map(category=>renderShipmentMenu(row.date,category,row.menus[category],quantities[category],conflicts[category],choices[category],allergies)).join('')}
+  </article>`;
+ }).join(''):'<p class="small muted">배송 요일과 시작일을 선택하면 식단이 표시됩니다.</p>';
+ if(focusId)document.getElementById(focusId)?.focus({preventScroll:true});
+}
+
+function menuContext(control){
+ const date = control.closest('[data-delivery-date]').dataset.deliveryDate;
+ const category = control.closest('[data-meal-category]').dataset.mealCategory;
+ const menu = schedule.find(row => row.date===date).menus[category];
+ return {category, key:overrideKey(date,category), menu};
+}
+
+scheduleBox.addEventListener('change',event=>{
+ const control = event.target;
+ if(!control.matches('[data-menu-mode],[data-menu-slot]'))return;
+ const {category,key,menu} = menuContext(control);
+ const choices = replacementProducts(category);
+ if(control.matches('[data-menu-slot]')){
+  if(!choices.some(product => product.id===control.value))return;
+  const products = [...menu.products];
+  products[Number(control.dataset.menuSlot)] = control.value;
+  menuOverrides.set(key,{custom:true,products});
+ }else if(control.value==='default'){
+  menuOverrides.delete(key);
+ }else if(choices.length){
+  const ids = choices.map(product => product.id);
+  const fallback = menu.products.find(id => ids.includes(id))||ids[0];
+  menuOverrides.set(key,{custom:true,products:menu.products.map(id => ids.includes(id)?id:fallback)});
+ }
+ rebuild();
 });
-document.querySelector('#schedule').addEventListener('click',event=>{const button=event.target.closest('[data-copy-meal]');if(!button)return;const row=schedule[Number(button.dataset.copyMeal)];if(!isReplacementAllowed(row.products[0],settings().category))return;row.products=[row.products[0],row.products[0]];row.custom=true;rebuild();});
-function totalPrice(rows,count=settings().packsPerShipment){return rows.reduce((sum,row)=>sum+packsForMenus(row.products,count).reduce((subtotal,id)=>subtotal+(PRODUCTS.find(p=>p.id===id)?.price||0),0),0);}
-function updateTotal(){const config=settings();const complete=config.weekdays.length===config.frequency;const packs=schedule.reduce((sum,row)=>sum+packsForMenus(row.products,config.packsPerShipment).length,0);document.querySelector('#summary-title').textContent=`주 ${config.frequency}회 · ${config.weeks}주 플랜`;document.querySelector('#summary-lines').innerHTML=`<p class="summary-line"><span>선택 요일</span><strong>${selectedDaysLabel(config.weekdays)}</strong></p><p class="summary-line"><span>구독 기간</span><strong>${config.weeks}주 플랜</strong></p><p class="summary-line"><span>대체 메뉴 선택</span><strong>${schedule.filter(row=>row.custom).length}회</strong></p><p class="summary-line"><span>1회 출고 구성</span><strong>${SUBSCRIPTION_NAMES[config.category]} ${config.packsPerShipment}팩</strong></p><p class="summary-line"><span>총 출고 횟수</span><strong>${schedule.length}회</strong></p><p class="summary-line pack-highlight"><span>총 배송 팩 수</span><strong>${packs}팩</strong></p><p class="summary-line"><span>첫 출고일</span><strong>${schedule[0]?.date||'—'}</strong></p><p class="summary-line"><span>마지막 출고일</span><strong>${schedule.at(-1)?.date||'—'}</strong></p>${!complete?'<p class="summary-warning">배송 요일 선택을 완료해 주세요. 아래 금액은 현재 선택한 요일 기준입니다.</p>':''}`;document.querySelector('#total').textContent=money(totalPrice(schedule));}
+
+scheduleBox.addEventListener('click',event=>{
+ const control = event.target.closest('[data-copy-meal]');
+ if(!control)return;
+ const {category,key,menu} = menuContext(control);
+ const first = menu.products[0];
+ if(!isReplacementAllowed(first,category))return;
+ menuOverrides.set(key,{custom:true,products:[first,first]});
+ rebuild();
+});
+
+function updateTotal(config){
+ const totals = orderTotals(schedule,config.quantities);
+ const totalPacks = totals.reduce((sum,item) => sum+item.packs,0);
+ document.querySelector('#summary-title').textContent = orderLabel(config.quantities);
+ document.querySelector('#summary-lines').innerHTML = `
+  <ul class="summary-items">${totals.map(({category,quantity,packs,price}) => `<li class="summary-item">
+   <div><strong>${SUBSCRIPTION_NAMES[category]}</strong><small>${quantity?`1회 ${quantity}팩 × ${schedule.length}회 · 총 ${packs}팩`:'수량을 선택해 주세요'}</small></div>
+   <strong>${money(price)}</strong>
+  </li>`).join('')}</ul>
+  <dl class="summary-delivery">
+   <div><dt>배송 요일</dt><dd>${selectedDaysLabel(config.weekdays)}</dd></div>
+   <div><dt>구독 기간</dt><dd>${config.weeks}주 · 총 ${schedule.length}회</dd></div>
+   <div><dt>첫 배송일</dt><dd>${schedule.length?shortDate.format(new Date(schedule[0].date+'T12:00:00')):'선택 필요'}</dd></div>
+  </dl>
+  <p class="summary-line pack-highlight"><span>전체 배송 수량</span><strong>${totalPacks}팩</strong></p>`;
+ document.querySelector('#total').textContent = money(totals.reduce((sum,item) => sum+item.price,0));
+}
+
+function rebuild(){
+ const config = settings();
+ const categories = Object.keys(config.quantities);
+ schedule = deliveryDates(config).map(date => ({
+  date,
+  menus:Object.fromEntries(categories.map(category => [
+   category,menuOverrides.get(overrideKey(date,category))||{custom:false,products:menuForDate(date,category)}
+  ]))
+ }));
+ const message = validationMessage(config);
+ document.querySelector('#weekday-hint').textContent = config.frequency===SHIPPING_DAYS.length
+  ? '월·수·금 자동 선택'
+  : `${config.weekdays.length}/${config.frequency}개 선택${config.weekdays.length===config.frequency?' · 변경하려면 선택 해제':''}`;
+ document.querySelector('#menu-error').textContent = message;
+ document.querySelector('#submit-button').disabled = !!message||!selectedComplex();
+ document.querySelector('#reservation-menu-title').textContent = schedule.length
+  ? `배송일별 메뉴 확인·변경 (${schedule.length}일)`
+  : '배송일별 메뉴 확인·변경';
+ if(hasUnavailableReplacement())menuReview.open = true;
+ weekdaysInputs.forEach(input=>{
+  input.disabled = config.frequency===SHIPPING_DAYS.length||(!input.checked&&config.weekdays.length>=config.frequency);
+ });
+ renderProductChoices(config);
+ renderStartCalendar(config);
+ renderSchedule(config);
+ renderAllergyWarning(config);
+ updateTotal(config);
+}
+
 form.addEventListener('change',event=>{
- const name=event.target.name;
+ const name = event.target.name;
  if(name==='frequency'){
-  const frequency=Number(field('frequency').value);
-  const weekdays=[...form.querySelectorAll('[name="weekday"]')];
+  const frequency = Number(field('frequency').value);
   if(frequency===SHIPPING_DAYS.length){
-   weekdays.forEach(input=>{input.checked=true;});
+   weekdaysInputs.forEach(input => input.checked=true);
   }else{
-   weekdays.filter(input=>input.checked).slice(frequency).forEach(input=>{input.checked=false;});
+   weekdaysInputs.filter(input => input.checked).slice(frequency).forEach(input => input.checked=false);
   }
  }
  if(name==='frequency'||name==='weekday')alignStartToWeekdays();
- if(['category','packsPerShipment','frequency','weeks','weekday','allergy','complex'].includes(name))rebuild();
+ if(['orderType','saladPacks','sidePacks','frequency','weeks','weekday','allergy','complex'].includes(name))rebuild();
 });
-form.addEventListener('submit',e=>{e.preventDefault();const config=settings();const message=validationMessage(config);const valid=!message&&schedule.length===config.frequency*config.weeks&&schedule.every(row=>row.products.length===2&&row.products.every(id=>PRODUCTS.some(p=>p.id===id&&p.category===config.category))&&deliveryDates(config).includes(row.date));if(!valid){notify(message||'출고 일정을 다시 확인해 주세요.');return;}const complex=selectedComplex();if(!complex){notify('배송받을 단지를 선택해 주세요.');return;}const {address}=complex;const customer=field('customer').value.trim(),phone=field('phone').value.trim();const building=field('building').value.trim(),unit=field('unit').value.trim();
- if(!customer||!address||!/^01[016789]-?[0-9]{3,4}-?[0-9]{4}$/.test(phone)||!/^\d{1,4}$/.test(building)||!/^\d{1,5}$/.test(unit)){
-  notify('이름, 휴대전화 번호, 주소, 동과 호수를 확인해 주세요.');return;
+
+form.addEventListener('submit',event=>{
+ event.preventDefault();
+ const config = settings();
+ const message = validationMessage(config);
+ if(message)return notify(message);
+ if(schedule.length!==config.frequency*config.weeks)return notify('배송 일정을 다시 확인해 주세요.');
+ const complex = selectedComplex();
+ if(!complex)return notify('배송받을 단지를 선택해 주세요.');
+ const customer = field('customer').value.trim();
+ const phone = field('phone').value.trim();
+ const building = field('building').value.trim();
+ const unit = field('unit').value.trim();
+ if(!customer||!/^01[016789]-?[0-9]{3,4}-?[0-9]{4}$/.test(phone)||!/^\d{1,4}$/.test(building)||!/^\d{1,5}$/.test(unit)){
+  return notify('이름, 휴대전화 번호, 동과 호수를 확인해 주세요.');
  }
- const record={...config,planVersion:5,complexId:complex.id,building,unit,deliveryNotes:field('deliveryNotes').value.trim(),id:editingId||crypto.randomUUID(),customer,phone,address,schedule:structuredClone(schedule),total:totalPrice(schedule,config.packsPerShipment),createdAt:subscriptions.find(s=>s.id===editingId)?.createdAt||new Date().toISOString()};const wasEditing=!!editingId;const next=editingId?subscriptions.map(s=>s.id===editingId?record:s):[record,...subscriptions];if(persist(next)){resetEditor();notify(wasEditing?'구독 정보가 수정되었습니다.':'구독 신청이 이 브라우저에 저장되었습니다. 실제 결제는 없습니다.');window.navigateTo?.('history');}});
-function resetEditor(){editingId=null;schedule=[];form.reset();field('start').value='';alignStartToWeekdays();document.querySelector('#submit-button').textContent='예약 내역 저장하기 ↗';document.querySelector('#cancel-edit').hidden=true;rebuild(false);}
-document.querySelector('#cancel-edit').addEventListener('click',()=>{resetEditor();notify('수정을 취소했습니다.');});
-function renderHistory(){document.querySelector('#count').textContent=subscriptions.length;document.querySelector('#subscriptions').innerHTML=subscriptions.length?subscriptions.map(s=>`<article class="history-card"><div><span class="pill">${Object.hasOwn(SUBSCRIPTION_NAMES,s.category)?SUBSCRIPTION_NAMES[s.category]:SUBSCRIPTION_NAMES.salad} · 이 기기에 저장됨</span><h3>${escapeHTML(s.customer)}님의 건강한 루틴</h3><p>주 ${escapeHTML(s.frequency)}회 · ${escapeHTML(s.weeks)}주 · ${escapeHTML(s.start)} 시작 · ${s.schedule.length}회 출고 · 총 ${s.schedule.reduce((sum,row)=>sum+packsForMenus(row.products,saladPackCount(s.category,s.packsPerShipment)).length,0)}팩</p><p>선택 요일: ${escapeHTML(selectedDaysLabel(s.weekdays||[...new Set(s.schedule.map(row=>new Date(row.date+'T12:00:00').getDay()))].filter(day=>WEEKDAY_NAMES[day])))}</p><p>${escapeHTML(s.phone)} · ${escapeHTML(savedComplex(s)?.name||s.address)} ${s.building&&s.unit?`${escapeHTML(s.building)}동 ${escapeHTML(s.unit)}호`:escapeHTML(s.addressDetail||'')}</p>${s.deliveryNotes?`<p class="delivery-notes-preview">배송 요청사항 · ${escapeHTML(s.deliveryNotes)}</p>`:''}<p class="small">확인한 알레르기: ${escapeHTML((s.allergies||[]).join(', ')||'없음')} · ${s.planVersion>=2?'날짜별 자동 편성 식단':'이전 방식으로 신청한 구독'}</p><details><summary>배송일별 메뉴 보기</summary>${s.schedule.map(row=>`<p class="small">${escapeHTML(row.date)} · ${row.products.map((id,slot)=>escapeHTML(PRODUCTS.find(p=>p.id===id)?.name||'판매 종료 상품')+` · ${slot<saladPackCount(s.category,s.packsPerShipment)-2?2:1}팩`).join(' + ')}${row.custom?' · 대체 선택':''}</p>`).join('')}</details></div><div class="history-actions"><strong>${money(Number(s.total)||0)}</strong><button class="secondary" data-edit="${escapeHTML(s.id)}">구독 수정</button><button class="text-button danger" data-delete="${escapeHTML(s.id)}">구독 취소 및 삭제</button></div></article>`).join(''):'<div class="empty-state"><span>✳</span><h3>아직 시작하지 않은 건강한 습관</h3><p>첫 구독을 신청하면 이곳에서 확인하고 수정할 수 있어요.</p><a href="index.html?page=subscribe">나의 첫 구독 시작하기 ↗</a></div>';}
-document.querySelector('#subscriptions').addEventListener('click',e=>{const edit=e.target.closest('[data-edit]'),del=e.target.closest('[data-delete]');if(edit){const record=subscriptions.find(s=>s.id===edit.dataset.edit);if(!record)return;editingId=record.id;const legacy=![2,3,4,5].includes(record.planVersion);complexInput.value=savedComplex(record)?.id||'';field('category').value=Object.hasOwn(SUBSCRIPTION_NAMES,record.category)?record.category:'salad';field('packsPerShipment').value=String(saladPackCount(record.category,record.packsPerShipment));const previousUnit=(record.addressDetail||'').match(/(\d{1,4})\s*동\s*(\d{1,5})\s*호/);field('building').value=record.building||previousUnit?.[1]||'';field('unit').value=record.unit||previousUnit?.[2]||'';field('deliveryNotes').value=record.deliveryNotes??(record.addressDetail||'').replace(previousUnit?.[0]||'','').trim();['start','customer','phone'].forEach(name=>field(name).value=record[name]);field('frequency').value=legacy?'2':String(record.frequency);field('weeks').value=String([1,2,3,4].includes(Number(record.weeks))?record.weeks:4);showStartMonth(record.start);const days=legacy?[1,3]:record.weekdays;form.querySelectorAll('[name="weekday"]').forEach(input=>input.checked=days.includes(Number(input.value)));form.querySelectorAll('[name="allergy"]').forEach(el=>el.checked=(record.allergies||[]).includes(el.value));field('consent').checked=true;schedule=structuredClone(record.schedule);rebuild();document.querySelector('#submit-button').textContent='수정한 구독 저장하기 ↗';document.querySelector('#cancel-edit').hidden=false;notify(record.planVersion<3?'이전 방식의 구독입니다. 저장하면 새 월간 식단 플랜으로 변경됩니다. 요일과 금액을 확인해 주세요.':'기존 구독을 수정하고 있습니다. 저장 버튼으로 변경사항을 반영해 주세요.');window.navigateTo?.('subscribe');}if(del){pendingDelete=del.dataset.delete;document.querySelector('#delete-dialog').showModal();}});
+ if(!field('consent').checked)return notify('예약 내역 저장에 동의해 주세요.');
+ const record = {
+  ...config, planVersion:6, complexId:complex.id, address:complex.address, building, unit, customer, phone,
+  deliveryNotes:field('deliveryNotes').value.trim(),
+  id:editingId||crypto.randomUUID(),
+  schedule:structuredClone(schedule),
+  total:totalPrice(schedule,config.quantities),
+  createdAt:subscriptions.find(saved => saved.id===editingId)?.createdAt||new Date().toISOString()
+ };
+ const wasEditing = !!editingId;
+ const next = wasEditing?subscriptions.map(saved => saved.id===editingId?record:saved):[record,...subscriptions];
+ if(!persist(next))return;
+ resetEditor();
+ document.querySelector('#history-status').textContent = wasEditing?'예약 내역을 수정했습니다.':'예약이 이 브라우저에 저장되었습니다.';
+ window.navigateTo?.('history');
+});
+
+function resetEditor(){
+ editingId = null;
+ menuOverrides.clear();
+ form.reset();
+ field('start').value = '';
+ menuReview.open = false;
+ alignStartToWeekdays();
+ document.querySelector('#submit-button').textContent = '예약 내역 저장하기 ↗';
+ document.querySelector('#cancel-edit').hidden = true;
+ notify('');
+ rebuild();
+}
+
+document.querySelector('#cancel-edit').addEventListener('click',()=>{
+ resetEditor();
+ document.querySelector('#history-status').textContent = '수정을 취소했습니다.';
+ window.navigateTo?.('history');
+});
+
+function renderHistoryCard(record){
+ const {quantities,rows} = savedOrder(record);
+ const totalPacks = Object.values(quantities).reduce((sum,quantity) => sum+quantity,0)*rows.length;
+ const dateMenus = rows.map(row=>`<div class="history-menu">
+  <strong>${escapeHTML(row.date)}</strong>
+  ${Object.entries(row.menus).map(([category,menu]) =>
+   `<p class="small"><strong>${SUBSCRIPTION_NAMES[category]}</strong> · ${menuPortions(menu,quantities[category]).map(({id,packs})=>
+    `${escapeHTML(productById.get(id)?.name||'판매 종료 상품')} ${packs}팩`
+   ).join(' + ')}${menu.custom?' (대체 메뉴)':''}</p>`
+  ).join('')}
+ </div>`).join('');
+ const unit = record.building&&record.unit?`${escapeHTML(record.building)}동 ${escapeHTML(record.unit)}호`:escapeHTML(record.addressDetail||'');
+ return `<article class="history-card">
+  <div>
+   <span class="pill">${orderLabel(quantities)} · 이 기기에 저장됨</span>
+   <h3>${escapeHTML(record.customer)}님의 구독</h3>
+   <p class="history-order-items">${Object.entries(quantities).map(([category,quantity])=>
+    `<span>${SUBSCRIPTION_NAMES[category]} ${quantity}팩 / 1회</span>`
+   ).join('')}</p>
+   <p>${escapeHTML(record.start)} 시작 · 주 ${escapeHTML(record.frequency)}회 · ${escapeHTML(record.weeks)}주 · 총 ${rows.length}회 / ${totalPacks}팩</p>
+   <p>배송 요일 · ${escapeHTML(selectedDaysLabel(record.weekdays||[...new Set(rows.map(row => new Date(row.date+'T12:00:00').getDay()))]))}</p>
+   <p>${escapeHTML(record.phone)} · ${escapeHTML(savedComplex(record)?.name||record.address)} ${unit}</p>
+   ${record.deliveryNotes?`<p class="delivery-notes-preview">배송 요청사항 · ${escapeHTML(record.deliveryNotes)}</p>`:''}
+   <p class="small">확인한 알레르기 · ${escapeHTML((record.allergies||[]).join(', ')||'없음')}</p>
+   <details><summary>배송일별 메뉴 보기</summary>${dateMenus}</details>
+  </div>
+  <div class="history-actions">
+   <strong>${money(Number(record.total)||0)}</strong>
+   <button class="secondary" data-edit="${escapeHTML(record.id)}">구독 수정</button>
+   <button class="text-button danger" data-delete="${escapeHTML(record.id)}">구독 취소 및 삭제</button>
+  </div>
+ </article>`;
+}
+
+function renderHistory(){
+ document.querySelector('#count').textContent = subscriptions.length;
+ document.querySelector('#subscriptions').innerHTML = subscriptions.length
+  ? subscriptions.map(renderHistoryCard).join('')
+  : '<div class="empty-state"><h3>저장한 예약이 없어요</h3><a href="index.html?page=subscribe">첫 구독 예약하기 ↗</a></div>';
+}
+
+function editSubscription(record){
+ const {quantities,rows} = savedOrder(record);
+ const categories = Object.keys(quantities);
+ const previousUnit = (record.addressDetail||'').match(/(\d{1,4})\s*동\s*(\d{1,5})\s*호/);
+ const weekdays = record.weekdays||[1,3];
+ editingId = record.id;
+ menuOverrides.clear();
+ for(const {date,menus} of rows){
+  for(const [category,menu] of Object.entries(menus)){
+   if(Array.isArray(menu.products)&&menu.products.length===2&&menu.products.every(id => productById.get(id)?.category===category)){
+    // 저장된 메뉴를 복원하고, 다른 날짜를 고르면 그날의 기본 식단을 사용합니다.
+    menuOverrides.set(overrideKey(date,category),menu);
+   }
+  }
+ }
+ field('orderType').value = categories.length===2?'both':categories[0];
+ Object.entries(packInputs).forEach(([category,input])=>{
+  const count = quantities[category]??PACK_CHOICES[category][0];
+  input.value = PACK_CHOICES[category].includes(count)?String(count):'';
+ });
+ complexInput.value = savedComplex(record)?.id||'';
+ field('building').value = record.building||previousUnit?.[1]||'';
+ field('unit').value = record.unit||previousUnit?.[2]||'';
+ field('deliveryNotes').value = record.deliveryNotes??(record.addressDetail||'').replace(previousUnit?.[0]||'','').trim();
+ ['start','customer','phone'].forEach(name => field(name).value=record[name]||'');
+ field('frequency').value = String([1,2,3].includes(Number(record.frequency))?record.frequency:2);
+ field('weeks').value = String([1,2,3,4].includes(Number(record.weeks))?record.weeks:4);
+ if(field('start').value)showStartMonth(field('start').value);
+ weekdaysInputs.forEach(input => input.checked=weekdays.includes(Number(input.value)));
+ form.querySelectorAll('[name="allergy"]').forEach(input => input.checked=(record.allergies||[]).includes(input.value));
+ field('consent').checked = true;
+ menuReview.open = false;
+ document.querySelector('#submit-button').textContent = '수정한 예약 저장하기 ↗';
+ document.querySelector('#cancel-edit').hidden = false;
+ notify(quantities.side===2?'기존 반찬 2팩 예약입니다. 수정 저장하려면 반찬을 3~6팩 중에서 골라 주세요.':'예약 내용을 수정하고 있습니다.');
+ rebuild();
+ window.navigateTo?.('subscribe');
+}
+
+document.querySelector('#subscriptions').addEventListener('click',event=>{
+ const edit = event.target.closest('[data-edit]');
+ const remove = event.target.closest('[data-delete]');
+ if(edit){
+  const record = subscriptions.find(saved => saved.id===edit.dataset.edit);
+  if(record)editSubscription(record);
+ }
+ if(remove){
+  pendingDelete = remove.dataset.delete;
+  document.querySelector('#delete-dialog').showModal();
+ }
+});
+
 document.querySelector('#keep-subscription').addEventListener('click',()=>document.querySelector('#delete-dialog').close());
-document.querySelector('#confirm-delete').addEventListener('click',()=>{if(persist(subscriptions.filter(s=>s.id!==pendingDelete))){if(editingId===pendingDelete)resetEditor();notify('구독이 취소되고 이 브라우저의 내역에서 삭제되었습니다.');}document.querySelector('#delete-dialog').close();});
+document.querySelector('#confirm-delete').addEventListener('click',()=>{
+ if(persist(subscriptions.filter(record => record.id!==pendingDelete))){
+  if(editingId===pendingDelete)resetEditor();
+  document.querySelector('#history-status').textContent = '예약을 취소하고 이 브라우저의 내역에서 삭제했습니다.';
+ }
+ document.querySelector('#delete-dialog').close();
+});
 window.addEventListener('storage',event=>{if(event.key===STORAGE_KEY)location.reload();});
-alignStartToWeekdays();renderProducts();renderHistory();rebuild();
+
+alignStartToWeekdays();
+renderProducts();
+renderHistory();
+rebuild();
