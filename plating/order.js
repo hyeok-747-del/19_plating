@@ -248,13 +248,11 @@ function renderCart(focusKey){
      const allergens = allergensFor(item.id);
      return `<div class="cart-line">
       <div class="cart-line-top">
-       <a href="detail.html?id=${item.id}">${product.name}</a>
+       <a href="detail.html?id=${item.id}" title="${escapeHTML(product.name)}">${escapeHTML(product.name)}</a>
+       <button type="button" data-portion="${cartKey(date,item.id)}" aria-pressed="${item.portion===1.5}" aria-label="${formatDay(date)} ${product.name} 1.5배">${item.portion===1.5?'✓ ':''}1.5배</button>
        <strong>${money(itemPrice(item))}</strong>
       </div>
       ${allergens.length?`<p class="order-allergy">⚠ ${allergens.join(' · ')} 포함</p>`:''}
-      <div class="cart-line-actions">
-       <button type="button" data-portion="${cartKey(date,item.id)}" aria-pressed="${item.portion===1.5}" aria-label="${formatDay(date)} ${product.name} 1.5배">${item.portion===1.5?'✓ ':''}1.5배</button>
-      </div>
      </div>`;
     }).join('')}
    </div>`
