@@ -11,6 +11,78 @@
 @media(prefers-reduced-motion:reduce){.reviews-track{animation:none;transform:none}.reviews-window{overflow-x:auto}.review-group[aria-hidden=true]{display:none}[data-page]:not([hidden]){animation:none}}
 .hero-image{overflow:visible;border-radius:0}.hero-image>img{border-radius:48% 48% 12px 12px}.hero-stamp{left:8px;top:35px}.menu-calendar tbody tr:first-child td.calendar-empty{height:auto}
 /* 알레르기 선택과 위험 메뉴를 분명하게 안내합니다. */
-.allergen-panel{border:2px solid #d5a164;border-radius:14px;background:#fff8ed;padding:20px;margin:28px 0}.allergen-panel legend{padding:0 8px;font-size:17px;font-weight:700;color:#864f29}.allergen-panel legend span{font-size:11px;font-weight:400;max-width:480px;line-height:1.8;margin-top:6px}.allergen-panel .check-row{gap:10px;margin-top:6px}.allergen-panel .check-row label{border:1px solid #dec6a7;background:#fff;border-radius:8px;padding:10px 15px;font-size:13px;cursor:pointer}.allergen-panel .check-row label:has(input:checked){background:#a9252f;color:#fff;border-color:#a9252f}.allergen-panel input[type=checkbox]{accent-color:#a9252f;width:17px;height:17px}.allergy-warning{background:#f0f5eb;border-color:#bed0ae;color:#4e653e}.allergy-warning.has-conflicts{background:#b52c37;border:2px solid #98212b;color:#fff;box-shadow:0 5px 16px #a5252920;padding:20px}.allergy-warning.has-conflicts>strong{font-size:16px;line-height:1.7;display:block}.allergy-warning.has-conflicts p{color:#fff2f1;font-size:12px;line-height:1.9}.allergy-warning.has-conflicts li{font-weight:600;font-size:12px}.no-delivery{font-size:10px;line-height:1.9;color:#a2a394;text-align:center;margin:45px 0 0}.delivery-check{margin-top:26px;padding:25px 22px;border:1px solid #d9e0d0;border-radius:13px;background:#f3f5ed}.delivery-check h3{font-size:24px;line-height:1.5;margin-bottom:12px}.delivery-check>p:not(.eyebrow){font-size:12px;color:#78816e}.delivery-area-badge{display:inline-block;padding:8px 12px;border-radius:6px;color:var(--green);background:#e0e9d4;font-size:12px;font-weight:600}.delivery-check>.small{margin-top:12px}.address-search-row{display:flex;gap:8px;margin-top:8px}.address-search-row input{width:100%;min-width:0}.address-search-row .button{white-space:nowrap;padding:12px 15px;border-radius:6px;font-size:12px}.delivery-map{height:250px;width:100%;margin:16px 0;background:#e6eadf;border:1px solid #d6ddcf;border-radius:9px;display:grid;place-content:center;text-align:center;color:#839079;font-size:12px;padding:20px}.delivery-map.is-ready{display:block;padding:0}.delivery-result{white-space:pre-line;font-size:12px;line-height:1.9;padding:16px;border:1px solid #d6ddcf;border-radius:8px;background:#fff;color:#75806b}.delivery-result.eligible{background:#e0f1e2;color:#255f35;border:2px solid #4f8b59;font-weight:500}.delivery-result.ineligible,.delivery-result.error{background:#fff0ef;color:#a02d38;border:2px solid #d9737b}.delivery-result.loading{background:#fff9e9;color:#8a6b2d}.address-candidates{display:grid;gap:8px;margin-top:10px}.address-candidate{border:1px solid #cbd9bf;border-radius:6px;background:white;padding:12px;text-align:left;font-size:12px;color:var(--green)}.address-candidate:hover{background:#e9f1df}.delivery-api-help{padding-top:12px;border-top:1px solid #d6decd}.delivery-api-help>label{margin-top:15px}.delivery-api-help p{font-size:11px;color:#7a826f}.delivery-api-help a{font-size:11px}.delivery-test-addresses{display:flex;flex-wrap:wrap;gap:8px}.delivery-test-addresses button{padding:7px 10px;background:#fff;border:1px solid #ccd7c2;border-radius:5px;color:#526346;font-size:10px}.delivery-check input{background:#fff}.delivery-check+#delivery-note{margin-top:15px}@media(max-width:700px){.allergen-panel{padding:15px 12px}.allergen-panel legend{font-size:15px}.allergen-panel .check-row{gap:7px}.allergen-panel .check-row label{padding:8px 11px;font-size:12px}.allergy-warning.has-conflicts{padding:16px}.allergy-warning.has-conflicts>strong{font-size:14px}.delivery-check{padding:20px 14px}.delivery-check h3{font-size:22px}.address-search-row{flex-direction:column}.address-search-row .button{width:100%}.delivery-map{height:230px}.delivery-area-badge{font-size:11px}}
+.allergen-panel{border:2px solid #d5a164;border-radius:14px;background:#fff8ed;padding:20px;margin:28px 0}.allergen-panel legend{padding:0 8px;font-size:17px;font-weight:700;color:#864f29}.allergen-panel legend span{font-size:11px;font-weight:400;max-width:480px;line-height:1.8;margin-top:6px}.allergen-panel .check-row{gap:10px;margin-top:6px}.allergen-panel .check-row label{border:1px solid #dec6a7;background:#fff;border-radius:8px;padding:10px 15px;font-size:13px;cursor:pointer}.allergen-panel .check-row label:has(input:checked){background:#a9252f;color:#fff;border-color:#a9252f}.allergen-panel input[type=checkbox]{accent-color:#a9252f;width:17px;height:17px}.allergy-warning{background:#f0f5eb;border-color:#bed0ae;color:#4e653e}.allergy-warning.has-conflicts{background:#b52c37;border:2px solid #98212b;color:#fff;box-shadow:0 5px 16px #a5252920;padding:20px}.allergy-warning.has-conflicts>strong{font-size:16px;line-height:1.7;display:block}.allergy-warning.has-conflicts p{color:#fff2f1;font-size:12px;line-height:1.9}.allergy-warning.has-conflicts li{font-weight:600;font-size:12px}.no-delivery{font-size:10px;line-height:1.9;color:#a2a394;text-align:center;margin:45px 0 0}.delivery-check{margin-top:26px;padding:25px 22px;border:1px solid #d9e0d0;border-radius:13px;background:#f3f5ed}.delivery-check h3{font-size:24px;line-height:1.5;margin-bottom:12px}.delivery-check select {
+ display: block;
+ width: 100%;
+ margin: .4rem 0 1rem;
+ padding: .75rem;
+ border: 1px solid var(--line);
+ border-radius: 8px;
+ background: white;
+ color: var(--green);
+ font: inherit;
+}
+.delivery-check input { background: white; }
+@media(max-width:700px){.allergen-panel{padding:15px 12px}.allergen-panel legend{font-size:15px}.allergen-panel .check-row{gap:7px}.allergen-panel .check-row label{padding:8px 11px;font-size:12px}.allergy-warning.has-conflicts{padding:16px}.allergy-warning.has-conflicts>strong{font-size:14px}.delivery-check{padding:20px 14px}.delivery-check h3{font-size:22px}}
 /* 날짜별 두 팩 대체 선택 */
 #schedule{max-height:650px}.shipment-choice{border:1px solid #dce3d3;background:#fff;border-radius:10px;padding:17px;margin-bottom:13px}.shipment-choice.has-allergen{border-color:#d28588;background:#fff8f7}.shipment-heading{display:flex;justify-content:space-between;gap:12px;align-items:center;margin-bottom:13px}.shipment-heading>strong{font-size:13px}.shipment-heading>span{font-size:10px;color:#74826c}.meal-mode-options{display:flex;gap:16px;flex-wrap:wrap;margin-bottom:12px}.meal-mode-options label{display:flex;gap:5px;align-items:center;font-size:11px;cursor:pointer}.default-meals{display:flex;gap:8px;flex-wrap:wrap;font-size:11px;color:#52664a}.default-meals a{background:#eef3e6;padding:5px 9px;border-radius:4px}.replacement-selects{display:grid;grid-template-columns:1fr 1fr;gap:10px}.replacement-selects label{font-size:10px}.replacement-selects select{font-size:11px;width:100%;padding:10px}.shipment-allergy{font-size:10px;background:#b52c37;color:#fff;border-radius:5px;padding:9px 11px;margin:12px 0 8px}.shipment-nutrition{font-size:10px;color:#657a55;margin:10px 0 0}.shipment-nutrition span{color:#99a08f}.shipment-choice>.small{font-size:9px;margin-bottom:0}.schedule-header{align-items:start;gap:10px}.schedule-header>span{font-size:9px;text-align:right}.shipment-choice .text-button{font-size:10px}@media(max-width:700px){.shipment-choice{padding:13px}.shipment-heading{flex-wrap:wrap;gap:4px}.replacement-selects{grid-template-columns:1fr}.meal-mode-options{gap:8px}.meal-mode-options label{font-size:10px}.schedule-header{flex-direction:column;gap:0}.schedule-header>span{margin-bottom:10px}#schedule{max-height:700px}}
+
+.farm-story:not([hidden]) {
+ display: grid;
+ grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr));
+ gap: 2rem;
+ align-items: center;
+}
+.farm-story h2 { font-size: clamp(1.65rem, 4vw, 2.35rem); }
+.farm-story p:not(.eyebrow) { max-width: 38rem; line-height: 1.8; }
+.farm-team { margin: 0; }
+.farm-team img { width: 100%; height: auto; border-radius: 16px; }
+.menu-type-label { display: inline-flex; align-items: center; gap: .75rem; margin-bottom: 1rem; }
+.delivery-notes-label { display: grid; gap: .5rem; margin-top: 1rem; }
+.delivery-notes-label textarea {
+ width: 100%;
+ resize: vertical;
+ padding: .75rem;
+ border: 1px solid var(--line);
+ border-radius: 8px;
+ font: inherit;
+}
+.delivery-notes-preview { white-space: pre-wrap; overflow-wrap: anywhere; }
+.product-image:not(:has(img)) { height: 80px; background: var(--cream); }
+
+.start-calendar { max-width: 30rem; }
+.start-calendar-header {
+ display: flex;
+ align-items: center;
+ justify-content: space-between;
+ gap: .75rem;
+ margin-block: .75rem;
+}
+.start-calendar-header h4 { margin: 0; }
+.start-calendar-header button { min-width: 2.75rem; min-height: 2.75rem; padding: .25rem; }
+.start-calendar-week, .start-calendar-days {
+ display: grid;
+ grid-template-columns: repeat(7, minmax(0, 1fr));
+ gap: 4px;
+ text-align: center;
+}
+.start-calendar-week span { padding-block: .35rem; font-size: .85rem; }
+.start-calendar-days button {
+ min-width: 0;
+ min-height: 2.75rem;
+ padding: 0;
+ border: 1px solid var(--line);
+ border-radius: 8px;
+ background: white;
+ color: var(--green);
+ font: inherit;
+}
+.start-calendar-days button:disabled { background: #f4f3eb; color: #777a72; cursor: default; }
+.start-calendar-days button[aria-pressed="true"]:not(:disabled) { background: var(--green); color: white; }
+.start-calendar-days button:focus-visible, .start-calendar-header button:focus-visible {
+ outline: 2px solid var(--accent);
+ outline-offset: 2px;
+}
+#start-calendar-selection { margin-bottom: 0; }
+
+.shipment-allergy ul { margin: .35rem 0; padding-inline-start: 1.4rem; }

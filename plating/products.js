@@ -30,12 +30,21 @@ PRODUCTS.push(
  {id:'carrot',category:'juice',name:'캐럿 진저 주스',price:6500,description:'당근과 사과에 생강의 향긋함을 살짝.',image:photo('photo-1613478223719-2ab802602423'),badge:'채소주스',weight:250,ingredients:[['당근','국내산'],['사과','국내산'],['생강','국내산']],allergens:[],nutrition:[100,23,2,0.3,18,65],query:'당근주스'},
  {id:'soy',category:'juice',name:'고소한 무가당 두유',price:4900,description:'콩의 고소함을 그대로 즐기는 부드러운 음료.',image:photo('photo-1610970881699-44a5587cabec'),badge:'식물성 음료',weight:250,ingredients:[['대두','국내산'],['정제수','국내산']],allergens:['대두'],nutrition:[125,6,10,7,2,100],query:'두유'}
 );
+// 반찬 구독 화면용 샘플. 실제 판매 메뉴와 가격 확정 후 교체합니다.
+PRODUCTS.push(
+ {id:'anchovy-stir-fry',category:'side',name:'잔멸치볶음',price:4900,description:'잔멸치를 볶아 식사 때 조금씩 곁들이기 좋은 반찬입니다.',badge:'마른반찬 예시',weight:80,ingredients:[['잔멸치','샘플'],['참깨','샘플']],allergens:['생선','참깨'],nutrition:[245,14,26,10,9,650],query:'멸치'},
+ {id:'seaweed-flakes',category:'side',name:'김자반',price:3900,description:'고소한 김을 밥 위에 가볍게 얹어 먹을 수 있는 반찬입니다.',badge:'마른반찬 예시',weight:50,ingredients:[['김','샘플'],['참깨','샘플']],allergens:['참깨'],nutrition:[220,15,7,15,4,310],query:'김'},
+ {id:'dried-squid',category:'side',name:'진미채 간장볶음',price:4900,description:'진미채를 간장 양념에 볶아 밥과 함께 먹기 좋은 반찬입니다.',badge:'마른반찬 예시',weight:100,ingredients:[['진미채','샘플'],['간장','샘플'],['참깨','샘플']],allergens:['오징어','대두','밀','참깨'],nutrition:[245,23,22,7,12,690],query:'오징어'}
+);
+const SUBSCRIPTION_NAMES={salad:'샐러드',side:'반찬'};
+const SALAD_REPLACEMENT_IDS=['green','tofu','pumpkin'];
+const SIDE_MENU_CYCLE=[['anchovy-stir-fry','seaweed-flakes'],['dried-squid','anchovy-stir-fry'],['seaweed-flakes','dried-squid']];
 // 식재료에 명시된 토마토도 알레르기 확인 목록에 반영합니다.
 PRODUCTS.forEach(product=>{if(product.ingredients.some(([name])=>name.includes('토마토'))&&!product.allergens.includes('토마토'))product.allergens.push('토마토');});
 // 구독 출고 가능 요일: 월·수·금
 const SHIPPING_DAYS=[1,3,5];
-const CATEGORIES={salad:'샐러드',juice:'주스·음료',sandwich:'샌드위치',lunch:'도시락'};
-const ALLERGENS=['우유','달걀','밀','대두','견과류','생선','새우','토마토'];
+const CATEGORIES={salad:'샐러드',side:'반찬',juice:'주스·음료',sandwich:'샌드위치',lunch:'도시락'};
+const ALLERGENS=['우유','달걀','밀','대두','견과류','생선','새우','토마토','참깨','오징어'];
 const money=value=>new Intl.NumberFormat('ko-KR').format(value)+'원';
 const escapeHTML=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const nutritionLabels=['칼로리','탄수화물','단백질','지방','당류','나트륨'];
@@ -46,14 +55,15 @@ const nutritionUnits=['kcal','g','g','g','g','mg'];
 // 4주·12출고 순환 식단: 단백질 중심 메뉴와 채소·곡물 중심 메뉴를 조합합니다.
 // 전문 식단 처방이 아닌 과제용 샘플이며, 영양값은 제품별 샘플입니다.
 const MENU_CYCLE=[['green','chicken'],['tofu','sweetpotato'],['egg','mushroom'],['salmon','chickpea'],['shrimp','pumpkin'],['bulgogi','beet'],['chicken','chickpea'],['tofu','beet'],['egg','pumpkin'],['salmon','sweetpotato'],['shrimp','mushroom'],['bulgogi','green']];
-function menuForDate(dateString){
+function menuForDate(dateString,category='salad'){
  const date=new Date(dateString+'T12:00:00');
  const ordinal=Math.floor(Date.UTC(date.getFullYear(),date.getMonth(),date.getDate())/86400000);
  const monday=ordinal-((date.getDay()+6)%7);
  const week=Math.floor((monday-4)/7); // 1970-01-05 월요일을 공통 기준일로 사용
  const slot={1:0,3:1,5:2}[date.getDay()]??0;
  const index=((week*3+slot)%MENU_CYCLE.length+MENU_CYCLE.length)%MENU_CYCLE.length;
- return [...MENU_CYCLE[index]];
+ const cycle=category==='side'?SIDE_MENU_CYCLE:MENU_CYCLE;
+ return [...cycle[index%cycle.length]];
 }
 function nextWeekdayDate(startString,weekday){
  const date=new Date((startString||new Date().toLocaleDateString('sv-SE'))+'T12:00:00');

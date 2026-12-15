@@ -6,7 +6,7 @@ function navigateTo(page,push=true){
  document.querySelectorAll('[data-page]').forEach(section=>section.hidden=section.dataset.page!==page);
  document.querySelectorAll('header nav a').forEach(link=>{const active=new URL(link.href).searchParams.get('page')===page;if(active)link.setAttribute('aria-current','page');else link.removeAttribute('aria-current');});
  document.title=PAGE_TITLES[page]+' · PLATING';document.body.dataset.currentPage=page;
- window.scrollTo({top:0,behavior:'instant'});if(page==='subscribe')requestAnimationFrame(()=>DeliveryService.refreshMap());
+ window.scrollTo({top:0,behavior:'instant'});
  const heading=document.querySelector(`[data-page="${page}"] h1,[data-page="${page}"] h2`);
  if(push&&heading){heading.setAttribute('tabindex','-1');heading.focus({preventScroll:true});}
 }
@@ -23,11 +23,12 @@ function renderCalendar(){
   const day=i-offset+1;if(day<1||day>days){cells.push('<td class="calendar-empty"></td>');continue;}
   const date=`${year}-${String(month+1).padStart(2,'0')}-${String(day).padStart(2,'0')}`;
   const shipping=[1,3,5].includes(new Date(date+'T12:00:00').getDay());
-  const products=(shipping?menuForDate(date):[]).map(id=>PRODUCTS.find(p=>p.id===id));
-  cells.push(`<td class="${shipping?'shipping-day':'rest-day'} ${today===date?'is-today':''}"><div class="calendar-day"><time datetime="${date}">${day}</time>${shipping?'<span>출고 · 2팩</span>':'<small>배송 없음</small>'}</div>${products.map(p=>`<a class="calendar-dish" href="detail.html?id=${p.id}"><img src="${p.image}" alt="" loading="lazy"><span>${p.name}</span></a>`).join('')}${shipping?`<p class="calendar-allergens">알레르기: ${[...new Set(products.flatMap(p=>p.allergens))].join(', ')||'등록 없음'}</p>`:'<p class="no-delivery">쉬어가는 날<br>월·수·금에 만나요.</p>'}</td>`);
+  const products=(shipping?menuForDate(date,document.querySelector('#calendar-category').value):[]).map(id=>PRODUCTS.find(p=>p.id===id));
+  cells.push(`<td class="${shipping?'shipping-day':'rest-day'} ${today===date?'is-today':''}"><div class="calendar-day"><time datetime="${date}">${day}</time>${shipping?'<span>출고 · 메뉴 2종</span>':'<small>배송 없음</small>'}</div>${products.map(p=>`<a class="calendar-dish" href="detail.html?id=${p.id}">${p.image?`<img src="${p.image}" alt="" loading="lazy">`:''}<span>${p.name}</span></a>`).join('')}${shipping?`<p class="calendar-allergens">알레르기: ${[...new Set(products.flatMap(p=>p.allergens))].join(', ')||'등록 없음'}</p>`:'<p class="no-delivery">쉬어가는 날<br>월·수·금에 만나요.</p>'}</td>`);
  }
  document.querySelector('#calendar-body').innerHTML=Array.from({length:cells.length/7},(_,i)=>'<tr>'+cells.slice(i*7,i*7+7).join('')+'</tr>').join('');
 }
+document.querySelector('#calendar-category').addEventListener('change',renderCalendar);
 document.querySelector('#previous-month').addEventListener('click',()=>{calendarMonth.setMonth(calendarMonth.getMonth()-1);renderCalendar();});
 document.querySelector('#next-month').addEventListener('click',()=>{calendarMonth.setMonth(calendarMonth.getMonth()+1);renderCalendar();});
 document.querySelector('#current-month').addEventListener('click',()=>{const now=new Date();calendarMonth=new Date(now.getFullYear(),now.getMonth(),1);renderCalendar();});
