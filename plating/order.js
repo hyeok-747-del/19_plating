@@ -220,6 +220,7 @@ function renderCart(focusKey){
  const total = cartAmount(items);
  const allLarge = items.length>0&&items.every(item=>item.portion===1.5);
  const bulk = byId('cart-all-portion');
+ byId('clear-cart').disabled = !items.length;
  bulk.disabled = !items.length;
  bulk.setAttribute('aria-pressed',String(allLarge));
  bulk.textContent = allLarge?'전체 기본량으로':'전체 1.5배 담기';
@@ -318,6 +319,11 @@ byId('cart-all-portion').addEventListener('click',()=>{
  const items = cleanCart(activeCart());
  const portion = items.every(item=>item.portion===1.5)?1:1.5;
  updateCart(items.map(item=>({...item,portion})),portion===1.5?'모든 장바구니 상품을 1.5배로 변경했습니다.':'모든 장바구니 상품을 기본량으로 되돌렸습니다.');
+});
+
+byId('clear-cart').addEventListener('click',()=>{
+ if(!activeCart().length||!window.confirm('장바구니에 담긴 모든 날짜의 메뉴를 비울까요?'))return;
+ updateCart([],'장바구니를 모두 비웠습니다.');
 });
 
 cartItems.addEventListener('click',event=>{

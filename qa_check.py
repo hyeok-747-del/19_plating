@@ -123,6 +123,16 @@ try{
  check('이전 정기구독 내역과 그때의 가격 보존',byId('subscriptions').textContent.includes('이전 정기구독 내역')&&byId('subscriptions').textContent.includes('10,000원'));
  document.querySelector('[data-delete-legacy]').click();byId('confirm-delete').click();
  check('이전 예약을 삭제해도 최신 예약 유지',legacyOrders.length===0&&shopState.orders.length===1);
+ navigateTo('order');
+ tab('side');day(first).click();
+ const confirmClear=window.confirm;
+ window.confirm=()=>false;
+ byId('clear-cart').click();
+ check('전체 비우기 취소 시 두 종류 유지',activeCart().length===7);
+ window.confirm=()=>true;
+ byId('clear-cart').click();
+ window.confirm=confirmClear;
+ check('전체 비우기 후 선택·합계·저장 내역',activeCart().length===0&&loadShop().cart.length===0&&loadShop().orders.length===1&&byId('cart-total').textContent==='0원'&&day(first).getAttribute('aria-pressed')==='false'&&byId('clear-cart').disabled);
  check('유효하지 않은 날짜나 상품은 복원되지 않음',cleanCart([{date:'2025-01-01',id:sides[0]},{date:first,id:'invalid'},{date:'9999-02-31',id:sides[0]}]).length===0);
  check('JS 오류 없음',qaErrors.length===0);
 }catch(error){
