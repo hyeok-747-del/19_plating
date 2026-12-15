@@ -151,3 +151,41 @@ if(kind==='failure')check('429 오류와 상세 유지',document.querySelector('
 if(kind==='unknown')check('잘못된 상품',document.querySelector('#product-detail').textContent.includes('상품을 찾을 수 없습니다'));
 check('상세 JS 오류 없음',qaErrors.length===0);}catch(e){checks.push({name:String(e),ok:false});}document.body.innerHTML='<pre id="qa-result">'+JSON.stringify(checks)+'</pre>';},50));""".replace('CASE',case)
     run(source,probe,'?id='+('unknown' if case=='unknown' else 'green'))
+
+admin_probe=r'''
+document.addEventListener('DOMContentLoaded',()=>{
+ const checks=[];
+ const check=(name,ok)=>checks.push({name,ok:!!ok});
+ try{
+  const sample={cart:[{id:'green'}],orders:[{
+   id:'sample',customer:'테스트 <고객>',phone:'010-1234-5678',complex:'artverus-1',building:'101',unit:'1203',
+   items:[
+    {date:'2026-12-17',category:'salad',name:'그린 샐러드',price:8900,portion:1},
+    {date:'2026-12-18',category:'side',name:'김자반',price:4350,portion:1.5}
+   ]
+  }]};
+  localStorage.setItem('plating.orders.v1',JSON.stringify(sample));
+  renderAdmin();
+  check('예약의 두 배송일과 정보 표시',results.querySelectorAll('.admin-day').length===2&&results.textContent.includes('테스트 <고객>')&&results.textContent.includes('101동 1203호')&&results.textContent.includes('1.5배'));
+  const first=results.querySelector('[data-delivery]');
+  first.value='delivered';
+  first.dispatchEvent(new Event('change',{bubbles:true}));
+  check('배송일별 상태 저장 및 장바구니 보존',results.querySelectorAll('[data-delivery]')[1].value==='pending'&&JSON.parse(localStorage.getItem('plating.delivery-status.v1'))['current:sample:2026-12-17']==='delivered'&&localStorage.getItem('plating.orders.v1')===JSON.stringify(sample));
+  filter.elements.date.value='2026-12-18';
+  filter.elements.query.value='12345678';
+  filter.elements.complex.value='artverus-1';
+  filter.elements.status.value='pending';
+  renderAdmin();
+  check('배송일·단지·연락처·상태 필터',results.querySelectorAll('.admin-card').length===1&&results.textContent.includes('김자반'));
+  filter.elements.complex.value='artverus-2';
+  renderAdmin();
+  check('다른 단지는 제외',results.querySelectorAll('.admin-card').length===0);
+  check('JS 오류 없음',qaErrors.length===0);
+ }catch(error){checks.push({name:String(error),ok:false});}
+ const pre=document.createElement('pre');
+ pre.id='qa-result';
+ pre.textContent=JSON.stringify(checks);
+ document.body.replaceChildren(pre);
+});
+'''
+run((app/'admin.html').read_text(encoding='utf-8'),admin_probe)

@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>예약 관리 · PLATING</title>
+  <link rel="stylesheet" href="style.css?v=7">
+  <link rel="stylesheet" href="admin.css?v=1">
+  <script defer src="products.js?v=8"></script>
+  <script defer src="delivery-config.js"></script>
+  <script defer src="admin.js?v=1"></script>
+</head>
+<body>
+  <main class="admin-page">
+    <div class="admin-heading">
+      <div><p class="eyebrow">PLATING · 아츠베르 배송</p><h1>예약 관리</h1></div>
+      <a class="secondary" href="index.html?page=order">예약 달력으로 ↗</a>
+    </div>
+    <p class="admin-notice">이 브라우저에 저장된 예약만 표시됩니다.</p>
+    <section class="admin-panel" aria-labelledby="admin-deliveries">
+      <h2 id="admin-deliveries">배송 목록</h2>
+      <form id="admin-filter" class="admin-filter">
+        <label>배송일<input type="date" name="date"></label>
+        <label>단지<select name="complex"><option value="">전체 단지</option></select></label>
+        <label>배송 상태<select name="status"><option value="">전체 상태</option><option value="pending">준비 전</option><option value="preparing">준비 중</option><option value="delivered">배송 완료</option></select></label>
+        <label>고객 검색<input type="search" name="query" placeholder="이름, 연락처, 동·호수"></label>
+        <button class="secondary" type="reset">필터 초기화</button>
+      </form>
+      <p id="admin-summary" class="admin-summary" aria-live="polite"></p>
+      <p id="admin-message" role="status"></p>
+      <div id="admin-results"></div>
+    </section>
+  </main>
+</body>
+</html>

@@ -1,0 +1,27 @@
+.admin-page { max-width: 1120px; margin: auto; padding: clamp(20px,5vw,64px) clamp(14px,4vw,36px); }
+.admin-heading, .admin-card-heading, .admin-menu { display: flex; align-items: center; justify-content: space-between; gap: .75rem; }
+.admin-heading h1 { margin: .2rem 0; font-size: clamp(1.9rem,5vw,3rem); }
+.admin-heading .secondary { text-align: center; }
+.admin-notice { padding: .8rem 1rem; border-radius: 10px; background: #edf1e5; }
+.admin-panel { background: white; border: 1px solid var(--line); border-radius: 16px; padding: clamp(12px,3vw,24px); margin-top: 1.5rem; }
+.admin-panel h2 { margin-top: 0; }
+.admin-filter { display: grid; grid-template-columns: repeat(3,minmax(120px,1fr)) minmax(145px,1.2fr) auto; align-items: end; gap: .65rem; }
+.admin-filter label { margin: 0; font-size: .8rem; font-weight: 600; }
+.admin-filter input, .admin-filter select, .admin-card select { display: block; width: 100%; min-width: 0; margin-top: .25rem; min-height: 42px; padding: .4rem .5rem; font: inherit; }
+.admin-filter button { min-height: 42px; }
+.admin-summary { margin: 1rem 0; font-weight: 650; color: var(--green); }
+#admin-message:empty { display: none; }
+#admin-message { background: #edf1e5; border-radius: 6px; padding: .5rem .7rem; }
+.admin-day { margin-top: 1.25rem; }
+.admin-day h3 { margin: 0 0 .45rem; font-size: 1rem; }
+.admin-card { background: #fbfcf8; border: 1px solid var(--line); border-radius: 10px; padding: .8rem; margin: .55rem 0; }
+.admin-card-heading h4 { margin: 0; font-size: .98rem; }
+.admin-card-heading p { margin: .2rem 0 0; font-size: .82rem; }
+.admin-card-heading label { font-size: .74rem; margin: 0; }
+.admin-card-heading select { min-height: 38px; }
+.admin-card details { margin-top: .6rem; font-size: .85rem; }
+.admin-menu { padding: .32rem 0; border-bottom: 1px solid var(--line); }
+.admin-menu strong { white-space: nowrap; }
+.admin-note { white-space: pre-wrap; overflow-wrap: anywhere; }
+@media (max-width: 780px) { .admin-filter { grid-template-columns: repeat(2,minmax(0,1fr)); } }
+@media (max-width: 390px) { .admin-heading .secondary { padding: .5rem; } }
