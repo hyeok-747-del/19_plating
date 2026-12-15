@@ -188,7 +188,7 @@ function renderCalendar(focusKey){
   const count = menu.filter(id=>selected.has(cartKey(date,id))).length;
   const full = count===menu.length;
   const price = cartAmount(menu.map(id=>({id,portion:1})));
-  const status = !available?'마감':full?'✓ 모두 담김':count?`+${menu.length-count}종 담기`:'모두 담기';
+  const status = !available?'마감':full?'✓ 담김':count?'일부 담김':'';
   const dateAction = full?'전체 빼기':count?'나머지 메뉴 담기':`${money(price)} 구성 담기`;
   markup.push(`<article class="order-day ${available?'':'order-day-closed'} ${count?'order-day-selected':''}" data-calendar-date="${date}">
    <button type="button" class="order-day-button" data-day-toggle="${date}" ${available?'':'disabled'} aria-pressed="${full}"
@@ -199,7 +199,7 @@ function renderCalendar(focusKey){
     const allergens = allergensFor(id);
     return `<span class="calendar-item"><span class="calendar-item-text"><strong>${product.name}</strong><small>${money(product.price)}${allergens.length?` <span class="order-allergy" title="${allergens.join(', ')}">⚠</span>`:''}</small></span></span>`;
    }).join('')}</span>
-   <span class="order-day-price">${menu.length}종 ${money(price)}${count?` <span>· ${count}종 담김</span>`:''}</span>
+   <span class="order-day-price">${menu.length}종 ${money(price)}</span>
    </button>
   </article>`);
  }
