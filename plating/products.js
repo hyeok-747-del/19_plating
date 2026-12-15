@@ -32,9 +32,9 @@ PRODUCTS.push(
 );
 // 반찬 구독 화면용 샘플. 실제 판매 메뉴와 가격 확정 후 교체합니다.
 PRODUCTS.push(
- {id:'anchovy-stir-fry',category:'side',name:'잔멸치볶음',price:4900,description:'잔멸치를 볶아 식사 때 조금씩 곁들이기 좋은 반찬입니다.',badge:'마른반찬 예시',weight:80,ingredients:[['잔멸치','샘플'],['참깨','샘플']],allergens:['생선','참깨'],nutrition:[245,14,26,10,9,650],query:'멸치'},
- {id:'seaweed-flakes',category:'side',name:'김자반',price:3900,description:'고소한 김을 밥 위에 가볍게 얹어 먹을 수 있는 반찬입니다.',badge:'마른반찬 예시',weight:50,ingredients:[['김','샘플'],['참깨','샘플']],allergens:['참깨'],nutrition:[220,15,7,15,4,310],query:'김'},
- {id:'dried-squid',category:'side',name:'진미채 간장볶음',price:4900,description:'진미채를 간장 양념에 볶아 밥과 함께 먹기 좋은 반찬입니다.',badge:'마른반찬 예시',weight:100,ingredients:[['진미채','샘플'],['간장','샘플'],['참깨','샘플']],allergens:['오징어','대두','밀','참깨'],nutrition:[245,23,22,7,12,690],query:'오징어'}
+ {id:'anchovy-stir-fry',category:'side',name:'잔멸치볶음',price:4900,description:'잔멸치를 볶아 식사 때 조금씩 곁들이기 좋은 반찬입니다.',image:photo('side-anchovy-stir-fry'),badge:'마른반찬 예시',weight:80,ingredients:[['잔멸치','샘플'],['참깨','샘플']],allergens:['생선','참깨'],nutrition:[245,14,26,10,9,650],query:'멸치'},
+ {id:'seaweed-flakes',category:'side',name:'김자반',price:3900,description:'고소한 김을 밥 위에 가볍게 얹어 먹을 수 있는 반찬입니다.',image:photo('side-seaweed-flakes'),badge:'마른반찬 예시',weight:50,ingredients:[['김','샘플'],['참깨','샘플']],allergens:['참깨'],nutrition:[220,15,7,15,4,310],query:'김'},
+ {id:'dried-squid',category:'side',name:'진미채 간장볶음',price:4900,description:'진미채를 간장 양념에 볶아 밥과 함께 먹기 좋은 반찬입니다.',image:photo('side-dried-squid'),badge:'마른반찬 예시',weight:100,ingredients:[['진미채','샘플'],['간장','샘플'],['참깨','샘플']],allergens:['오징어','대두','밀','참깨'],nutrition:[245,23,22,7,12,690],query:'오징어'}
 );
 const SUBSCRIPTION_NAMES={salad:'샐러드',side:'반찬'};
 const SALAD_REPLACEMENT_IDS=['green','tofu','pumpkin'];

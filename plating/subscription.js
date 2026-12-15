@@ -117,13 +117,8 @@ function orderLabel(quantities){
  return Object.keys(quantities).map(category => SUBSCRIPTION_NAMES[category]).join(' + ');
 }
 
-function renderProducts(category='all'){
- const catalog = PRODUCTS.filter(product => Object.hasOwn(SUBSCRIPTION_NAMES,product.category));
- document.querySelector('#filters').innerHTML = [['all','전체 메뉴'],...Object.entries(SUBSCRIPTION_NAMES)].map(([id,name]) =>
-  `<button type="button" data-category="${id}" class="${id===category?'active':''}" aria-pressed="${id===category}">${name}${id==='all'?` <small>${catalog.length}</small>`:''}</button>`
- ).join('');
- document.querySelector('#products').innerHTML = catalog.filter(product => category==='all'||product.category===category).map(product =>
-  `<article class="product-card">
+function productCard(product){
+ return `<article class="product-card">
     <a class="product-image" href="detail.html?id=${product.id}">
       ${product.image?`<img src="${product.image}" alt="${product.name}" loading="lazy">`:''}
       <span class="badge">${product.badge}</span><span class="round-arrow">↗</span>
@@ -131,8 +126,15 @@ function renderProducts(category='all'){
     <div class="product-meta"><span>${CATEGORIES[product.category]}</span><span>${product.nutrition[0]} kcal</span></div>
     <h3><a href="detail.html?id=${product.id}">${product.name}</a></h3><p>${product.description}</p>
     <div class="product-bottom"><strong>${money(product.price)}</strong><a href="detail.html?id=${product.id}" aria-label="${product.name} 상세정보">상세정보 ↗</a></div>
-  </article>`
+  </article>`;
+}
+
+function renderProducts(category='all'){
+ const catalog = PRODUCTS.filter(product => Object.hasOwn(SUBSCRIPTION_NAMES,product.category));
+ document.querySelector('#filters').innerHTML = [['all','전체 메뉴'],...Object.entries(SUBSCRIPTION_NAMES)].map(([id,name]) =>
+  `<button type="button" data-category="${id}" class="${id===category?'active':''}" aria-pressed="${id===category}">${name}${id==='all'?` <small>${catalog.length}</small>`:''}</button>`
  ).join('');
+ document.querySelector('#products').innerHTML = catalog.filter(product => category==='all'||product.category===category).map(productCard).join('');
 }
 
 document.querySelector('#filters').addEventListener('click',event=>{
@@ -609,6 +611,7 @@ document.querySelector('#confirm-delete').addEventListener('click',()=>{
 window.addEventListener('storage',event=>{if(event.key===STORAGE_KEY)location.reload();});
 
 alignStartToWeekdays();
+document.querySelector('#home-side-products').innerHTML = PRODUCTS.filter(product => product.category==='side').map(productCard).join('');
 renderProducts();
 renderHistory();
 rebuild();
