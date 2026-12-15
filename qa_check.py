@@ -44,21 +44,16 @@ try{
  displayedMonth=new Date(Date.UTC(year,month,1));
  renderCalendar();
  const cells=[...orderDays.querySelectorAll('[data-calendar-date]')];
- const weekdays=Array.from({length:29},(_,i)=>new Date(Date.UTC(year,month,i+1)).getUTCDay()).filter(n=>n>=1&&n<=5);
- check('윤년 월간 달력은 월~금 날짜와 반찬 5종을 전부 표시',cells.length===weekdays.length&&cells.every(cell=>cell.querySelectorAll('.calendar-item').length===5)&&cells.every(cell=>[1,2,3,4,5].includes(new Date(cell.dataset.calendarDate+'T00:00:00Z').getUTCDay())));
+ check('윤년 2월 1일부터 29일까지 모두 표시',cells.length===29&&cells[0].dataset.calendarDate==='2032-02-01'&&cells[28].dataset.calendarDate==='2032-02-29');
+ check('주말 날짜는 배송 없이 표시',cells.filter(cell=>[0,6].includes(new Date(cell.dataset.calendarDate+'T00:00:00Z').getUTCDay())).every(cell=>cell.querySelector('button').disabled&&!cell.querySelector('.calendar-item')));
+ check('평일 반찬은 5종 유지',cells.filter(cell=>[1,2,3,4,5].includes(new Date(cell.dataset.calendarDate+'T00:00:00Z').getUTCDay())).every(cell=>cell.querySelectorAll('.calendar-item').length===5));
  byId('order-next').click();
  check('다음 달 전환',byId('order-month-title').textContent==='2032년 3월');
  byId('order-previous').click();
  check('이전 달 전환',byId('order-month-title').textContent==='2032년 2월');
  byId('order-this-month').click();
  check('이번 달로 돌아오기',displayedMonth.toISOString().slice(0,7)===shopDate.format(new Date()).slice(0,7));
- check('기본 달력에는 주문 가능한 날짜가 먼저 표시',[...orderDays.querySelectorAll('[data-day-toggle]')].every(button=>!button.disabled));
- if(!byId('show-past-menu').hidden){
-  byId('show-past-menu').click();
-  const previousDates=[...orderDays.querySelectorAll('[data-day-toggle]')].filter(button=>button.dataset.dayToggle<firstOrderDate());
-  check('지난 날짜의 메뉴도 펼쳐 볼 수 있고 주문은 불가',previousDates.length>0&&previousDates.every(button=>button.disabled));
-  byId('show-past-menu').click();
- }
+ check('지난 날짜도 달력에 있고 주문은 불가',[...orderDays.querySelectorAll('[data-day-toggle]')].filter(button=>button.dataset.dayToggle<firstOrderDate()).every(button=>button.disabled));
  displayedMonth=monthOf(firstOrderDate());
  renderCalendar();
  if(orderDays.querySelectorAll('[data-day-toggle]:not(:disabled)').length<2)moveMonth(1);
@@ -75,7 +70,7 @@ try{
  day(first).click();
  check('이전 부분 선택에 나머지를 담고 1.5배 유지',activeCart().length===5&&activeCart().find(item=>item.id===sides[0]).portion===1.5);
  tab('salad');
- check('샐러드 탭 전환 후 반찬 5종 유지',activeCart().length===5&&byId('order-catalog').dataset.category==='salad'&&orderDays.querySelectorAll('[data-calendar-date]')[0].querySelectorAll('.calendar-item').length===2);
+ check('샐러드 탭 전환 후 반찬 5종 유지',activeCart().length===5&&byId('order-catalog').dataset.category==='salad'&&day(first).querySelectorAll('.calendar-item').length===2);
  day(first).click();
  day(second).click();
  check('샐러드도 날짜 전체 담기',activeCart().length===9&&deliveryCount(activeCart())===2&&document.querySelectorAll('[data-cart-category]').length===2);

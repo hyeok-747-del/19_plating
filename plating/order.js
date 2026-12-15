@@ -16,8 +16,7 @@ const cartDock = byId('order-cart-dock');
 const mobileLayout = matchMedia('(max-width: 1080px)');
 const deliveryFieldNames = ['customer','phone','complex','building','unit','deliveryNotes'];
 let orderCategory = 'side';
-let displayedMonth = monthOf(firstDeliveryDate());
-let showPastMenu = false;
+let displayedMonth = monthOf(shopDate.format(new Date()));
 let checkedAllergens = [];
 let editSession = null;
 let pendingDeletion = null;
@@ -43,12 +42,6 @@ function firstOrderDate(){
  const today = new Date(shopDate.format(new Date())+'T00:00:00Z');
  today.setUTCDate(today.getUTCDate()+1);
  return isoDate(today);
-}
-
-function firstDeliveryDate(){
- const next = new Date(firstOrderDate()+'T00:00:00Z');
- while(!SHIPPING_DAYS.includes(next.getUTCDay()))next.setUTCDate(next.getUTCDate()+1);
- return isoDate(next);
 }
 
 function isAvailableDate(date,firstDay){
@@ -163,9 +156,9 @@ function renderCalendar(focusKey){
  const month = displayedMonth.getUTCMonth();
  const firstDay = firstOrderDate();
  const selected = new Set(activeCart().map(item=>cartKey(item.date,item.id)));
- const markup = [];
+ const leadingDays = (displayedMonth.getUTCDay()+6)%7;
+ const markup = ['<span class="order-day-gap" aria-hidden="true"></span>'.repeat(leadingDays)];
  const length = new Date(Date.UTC(year,month+1,0)).getUTCDate();
- let hasPastDays = false;
 
  byId('order-month-title').textContent = `${year}년 ${month+1}월`;
  byId('order-previous').disabled = displayedMonth<=monthOf(shopDate.format(new Date()));
@@ -176,39 +169,28 @@ function renderCalendar(focusKey){
  for(let day=1;day<=length;day++){
   const date = isoDate(new Date(Date.UTC(year,month,day)));
   const menu = menuForDate(date,orderCategory);
-  if(!menu.length)continue;
   const available = isAvailableDate(date,firstDay);
-  if(!available){
-   hasPastDays = true;
-   if(!showPastMenu)continue;
-  }
-  if(!markup.length){
-   markup.push('<span class="order-day-gap" aria-hidden="true"></span>'.repeat(new Date(date+'T00:00:00Z').getUTCDay()-1));
-  }
   const count = menu.filter(id=>selected.has(cartKey(date,id))).length;
-  const full = count===menu.length;
+  const full = menu.length>0&&count===menu.length;
   const price = cartAmount(menu.map(id=>({id,portion:1})));
-  const status = !available?'마감':full?'✓ 담김':count?'일부 담김':'';
+  const status = !menu.length?'배송 없음':!available?'마감':full?'✓ 담김':count?'일부 담김':'';
   const dateAction = full?'전체 빼기':count?'나머지 메뉴 담기':`${money(price)} 구성 담기`;
   markup.push(`<article class="order-day ${available?'':'order-day-closed'} ${count?'order-day-selected':''}" data-calendar-date="${date}">
    <button type="button" class="order-day-button" data-day-toggle="${date}" ${available?'':'disabled'} aria-pressed="${full}"
-     aria-label="${formatDay(date)} ${SUBSCRIPTION_NAMES[orderCategory]} ${available?dateAction:'예약 마감'}" aria-describedby="day-menu-${date}">
+     aria-label="${formatDay(date)} ${SUBSCRIPTION_NAMES[orderCategory]} ${available?dateAction:status}" aria-describedby="day-menu-${date}">
     <span class="order-day-heading"><time datetime="${date}"><strong>${day}</strong><span>${formatDay(date)}</span></time><span class="order-day-state">${status}</span></span>
    <span class="order-day-menu" id="day-menu-${date}">${menu.map(id=>{
     const product = shopProducts.get(id);
     const allergens = allergensFor(id);
     return `<span class="calendar-item"><span class="calendar-item-text"><strong>${product.name}</strong><small>${money(product.price)}${allergens.length?` <span class="order-allergy" title="${allergens.join(', ')}">⚠</span>`:''}</small></span></span>`;
    }).join('')}</span>
-   <span class="order-day-price">${menu.length}종 ${money(price)}</span>
+   ${menu.length?`<span class="order-day-price">${menu.length}종 ${money(price)}</span>`:''}
    </button>
   </article>`);
  }
 
- orderDays.innerHTML = markup.length?markup.join(''):'<p class="order-no-dates">이 달의 예약은 마감됐어요. 다음 달을 선택해 주세요.</p>';
- const pastToggle = byId('show-past-menu');
- pastToggle.hidden = !hasPastDays;
- pastToggle.setAttribute('aria-pressed',String(showPastMenu));
- pastToggle.textContent = showPastMenu?'지난 날짜 메뉴 접기':'지난 날짜 메뉴 보기';
+ orderDays.innerHTML = markup.join('');
+ byId('jump-order-dates').hidden = !orderDays.querySelector('[data-day-toggle]:not(:disabled)');
  if(focusKey?.where==='calendar'){
   const target = orderDays.querySelector(`[data-day-toggle="${focusKey.date}"]`);
   target?.focus({preventScroll:true});
@@ -289,9 +271,10 @@ byId('order-this-month').addEventListener('click',()=>{
  displayedMonth=monthOf(shopDate.format(new Date()));
  renderCalendar();
 });
-byId('show-past-menu').addEventListener('click',()=>{
- showPastMenu=!showPastMenu;
- renderCalendar();
+byId('jump-order-dates').addEventListener('click',()=>{
+ const first = orderDays.querySelector('[data-day-toggle]:not(:disabled)');
+ first?.focus({preventScroll:true});
+ first?.scrollIntoView({block:'center'});
 });
 
 document.querySelectorAll('[data-order-category]').forEach(button=>{

@@ -55,9 +55,8 @@
 .order-calendar-top > button { white-space: nowrap; }
 .calendar-context { min-height: 26px; margin-bottom: .55rem; }
 .calendar-context p { margin: 0; font-size: .76rem; color: #55644f; }
-#show-past-menu { color: var(--order-accent); font-size: .76rem; line-height: 1.3; margin: 0; }
-.order-no-dates { grid-column: 1 / -1; padding: .7rem; color: #55644f; }
-.order-weekdays, .order-days { display: grid; grid-template-columns: repeat(5,minmax(0,1fr)); gap: .4rem; }
+#jump-order-dates { color: var(--order-accent); font-size: .76rem; line-height: 1.3; margin: 0; }
+.order-weekdays, .order-days { display: grid; grid-template-columns: repeat(7,minmax(0,1fr)); gap: .4rem; }
 .order-weekdays { margin-bottom: .45rem; }
 .order-weekdays span {
  background: #edf1e7;
