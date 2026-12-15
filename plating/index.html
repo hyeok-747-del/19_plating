@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="ko"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="description" content="용계역 푸르지오 아츠베르 1·2단지에 아침 배송하는 플레팅 샐러드와 마른반찬 날짜 지정 예약"><title>PLATING · 매일의 건강을 플레이팅하다</title><link rel="stylesheet" href="style.css?v=6"><link rel="stylesheet" href="order.css?v=9"><script defer src="products.js?v=8"></script><script defer src="delivery-config.js"></script><script defer src="order.js?v=9"></script><script defer src="views.js?v=8"></script></head>
+<html lang="ko"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="description" content="용계역 푸르지오 아츠베르 1·2단지에 아침 배송하는 플레팅 샐러드와 마른반찬 날짜 지정 예약"><title>PLATING · 매일의 건강을 플레이팅하다</title><link rel="stylesheet" href="style.css?v=7"><link rel="stylesheet" href="order.css?v=9"><script defer src="products.js?v=8"></script><script defer src="delivery-config.js"></script><script defer src="order.js?v=9"></script><script defer src="views.js?v=8"></script></head>
 <body><div class="announcement">용계역 푸르지오 아츠베르에서 먼저 시작합니다 · 오전 7시 전 문 앞 배송</div><header><a class="logo" href="index.html">PLATING<span>플레팅</span></a><nav aria-label="주 메뉴"><a href="index.html?page=order">메뉴 예약</a><a href="index.html?page=history">예약 내역 <span id="count">0</span></a></nav><a class="header-cta" href="index.html?page=order">원하는 날짜 고르기 ↗</a></header>
 <main><section class="hero" data-page="home">
   <div class="hero-copy">
@@ -10,6 +10,34 @@
   </div>
   <div class="hero-image"><img src="assets/photo-1512621776951-a57141f2eefd.jpg" alt="싱싱한 채소와 다채로운 재료로 만든 샐러드"></div>
 </section>
+<section class="section farm-story" data-page="home" aria-labelledby="farm-title">
+  <div class="farm-intro">
+    <div class="farm-copy">
+      <p class="eyebrow">플레팅의 식재료</p>
+      <h2 id="farm-title">가족이 직접 기른 채소</h2>
+      <p>샐러드와 반찬에 쓰는 <strong>일부 채소는 저희 가족이 시골 밭에서 직접 기르고 수확합니다.</strong> 밭에서 거둔 채소를 가져와 플레팅 식단을 준비할 때 사용해요.</p>
+      <a class="secondary" href="index.html?page=order">샐러드·반찬 메뉴 보기 ↗</a>
+    </div>
+    <figure class="farm-feature">
+      <img src="assets/farm-pepper-field.jpg" width="990" height="1320" alt="산 아래 고추밭에서 두 사람이 고추를 수확하는 모습" loading="lazy" decoding="async">
+      <figcaption>저희 가족이 함께 일하는 고추밭</figcaption>
+    </figure>
+  </div>
+  <div class="farm-gallery" aria-label="밭에서 찍은 채소 사진">
+    <figure>
+      <img src="assets/farm-lettuce.jpg" width="960" height="720" alt="물방울이 맺힌 초록빛 상추 잎" loading="lazy" decoding="async">
+      <figcaption>밭에서 자라는 상추</figcaption>
+    </figure>
+    <figure>
+      <img src="assets/farm-potato-harvest.jpg" width="720" height="960" alt="흙이 묻은 붉은 감자를 담은 상자" loading="lazy" decoding="async">
+      <figcaption>캐낸 감자</figcaption>
+    </figure>
+    <figure>
+      <img src="assets/farm-radish-harvest.jpg" width="720" height="960" alt="밭고랑 양쪽에 잎이 달린 무를 모아 둔 모습" loading="lazy" decoding="async">
+      <figcaption>수확한 무</figcaption>
+    </figure>
+  </div>
+</section>
 <section class="section" data-page="home" aria-labelledby="home-sides-title">
   <div class="section-heading">
     <div><h2 id="home-sides-title">밥상에 바로 곁들이는 마른반찬</h2><p>반찬만 예약하거나 샐러드와 함께 받아보세요.</p></div>
@@ -17,15 +45,6 @@
   </div>
   <div class="product-grid" id="home-side-products"></div>
   <p class="small muted">메뉴와 가격은 예시이며, 사진은 연출 이미지입니다.</p>
-</section>
-<section class="section farm-story" data-page="home" aria-labelledby="farm-title">
-  <div>
-    <p class="eyebrow">플레팅의 식재료</p>
-    <h2 id="farm-title">가족이 직접 기른 채소를 식탁에</h2>
-    <p>샐러드와 반찬에 쓰는 일부 채소는 시골에서 저희 가족이 직접 재배해 가져옵니다. 정성껏 기른 채소로 매일 식단을 준비하고, 예약하신 날 아침 문 앞에 전해드려요.</p>
-  </div>
-  <!-- 실제 단체사진을 받으면 img에 src를 지정하고 figure의 hidden을 제거합니다. -->
-  <figure class="farm-team" hidden><img alt="플레팅 가족과 직원들이 함께 일하는 모습" loading="lazy"></figure>
 </section>
 <section class="order-page" id="order" data-page="order" hidden aria-labelledby="order-title">
   <div class="order-layout">
