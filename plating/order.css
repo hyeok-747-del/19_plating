@@ -80,20 +80,32 @@
 .order-day-closed { background: #f6f6f2; color: #536055; }
 .order-day-button {
  display: flex;
+ flex: 1;
+ flex-direction: column;
+ align-items: stretch;
+ gap: 0;
+ padding: 0 0 .3rem;
+ width: 100%;
+ border: 0;
+ border-radius: 8px;
+ background: transparent;
+ text-align: left;
+}
+.order-day-heading {
+ display: flex;
  min-height: 44px;
  align-items: center;
  justify-content: space-between;
  gap: .25rem;
  width: 100%;
  padding: .26rem .36rem;
- border: 0;
  border-bottom: 1px solid var(--order-line);
  border-radius: 8px 8px 0 0;
  background: transparent;
  text-align: left;
 }
 .order-day-button:hover:not(:disabled) { background: #e9f0e4; }
-.order-day-button[aria-pressed="true"] { color: white; background: var(--order-accent); }
+.order-day-button[aria-pressed="true"] .order-day-heading { color: white; background: var(--order-accent); }
 .order-day-button:disabled, .calendar-item:disabled { cursor: default; }
 .order-day-button time strong { font-size: 1.03rem; }
 .order-day-button time span { display: none; }
@@ -111,9 +123,6 @@
  text-align: left;
  background: transparent;
 }
-.calendar-item:hover:not(:disabled), .calendar-item[aria-pressed="true"] { border-color: #c2d7c4; background: #e6f0e5; }
-.calendar-item-mark { flex: 0 0 .8rem; text-align: center; color: #42634a; font-size: .8rem; }
-.calendar-item:disabled .calendar-item-mark { display: none; }
 .calendar-item-text { min-width: 0; }
 .calendar-item-text strong { display: block; font-weight: 620; line-height: 1.25; font-size: .75rem; }
 .calendar-item-text small { display: block; color: #4f604a; font-size: .69rem; line-height: 1.25; }
@@ -147,6 +156,8 @@
 .cart-category h3 small { color: #54634f; font-weight: normal; }
 .cart-category[data-cart-category="salad"] h3 { background: #eaf0e6; }
 .cart-date { margin: .44rem .2rem .15rem; font-size: .77rem; color: #4d614e; font-weight: 650; }
+.cart-day-heading { display: flex; align-items: baseline; justify-content: space-between; gap: .4rem; }
+.cart-day-heading button { margin: 0; font-size: .72rem; }
 .cart-line { border-bottom: 1px solid #e5e9e0; padding: .28rem .24rem .45rem; }
 .cart-line-top { align-items: start; font-size: .84rem; }
 .cart-line-top a { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: .18em; }

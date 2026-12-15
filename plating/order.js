@@ -138,6 +138,12 @@ function deliveryCount(items){
  return new Set(items.map(item=>item.date)).size;
 }
 
+function hasPartialDate(items){
+ const keys = new Set(items.map(item=>cartKey(item.date,item.id)));
+ return items.some(({date,id})=>menuForDate(date,shopProducts.get(id).category)
+  .some(menuId=>!keys.has(cartKey(date,menuId))));
+}
+
 function allergensFor(id){
  return shopProducts.get(id).allergens.filter(name=>checkedAllergens.includes(name));
 }
@@ -186,20 +192,15 @@ function renderCalendar(focusKey){
   const dateAction = full?'전체 빼기':count?'나머지 메뉴 담기':`${money(price)} 구성 담기`;
   markup.push(`<article class="order-day ${available?'':'order-day-closed'} ${count?'order-day-selected':''}" data-calendar-date="${date}">
    <button type="button" class="order-day-button" data-day-toggle="${date}" ${available?'':'disabled'} aria-pressed="${full}"
-     aria-label="${formatDay(date)} ${SUBSCRIPTION_NAMES[orderCategory]} ${available?dateAction:'예약 마감'}">
-    <time datetime="${date}"><strong>${day}</strong><span>${formatDay(date)}</span></time><span class="order-day-state">${status}</span>
-   </button>
-   <div class="order-day-menu">${menu.map(id=>{
+     aria-label="${formatDay(date)} ${SUBSCRIPTION_NAMES[orderCategory]} ${available?dateAction:'예약 마감'}" aria-describedby="day-menu-${date}">
+    <span class="order-day-heading"><time datetime="${date}"><strong>${day}</strong><span>${formatDay(date)}</span></time><span class="order-day-state">${status}</span></span>
+   <span class="order-day-menu" id="day-menu-${date}">${menu.map(id=>{
     const product = shopProducts.get(id);
-    const itemSelected = selected.has(cartKey(date,id));
     const allergens = allergensFor(id);
-    return `<button type="button" class="calendar-item" data-item-date="${date}" data-product-id="${id}" ${available?'':'disabled'} aria-pressed="${itemSelected}"
-      aria-label="${formatDay(date)} ${product.name}, ${money(product.price)}${allergens.length?', 확인 성분 '+allergens.join(', '):''}">
-     <span class="calendar-item-mark" aria-hidden="true">${available?(itemSelected?'✓':'+'):''}</span>
-     <span class="calendar-item-text"><strong>${product.name}</strong><small>${money(product.price)}${allergens.length?' <span class="order-allergy">⚠</span>':''}</small></span>
-    </button>`;
-   }).join('')}</div>
-   <p class="order-day-price">${menu.length}종 ${money(price)}${count?` <span>· ${count}종 담김</span>`:''}</p>
+    return `<span class="calendar-item"><span class="calendar-item-text"><strong>${product.name}</strong><small>${money(product.price)}${allergens.length?` <span class="order-allergy" title="${allergens.join(', ')}">⚠</span>`:''}</small></span></span>`;
+   }).join('')}</span>
+   <span class="order-day-price">${menu.length}종 ${money(price)}${count?` <span>· ${count}종 담김</span>`:''}</span>
+   </button>
   </article>`);
  }
 
@@ -209,9 +210,7 @@ function renderCalendar(focusKey){
  pastToggle.setAttribute('aria-pressed',String(showPastMenu));
  pastToggle.textContent = showPastMenu?'지난 날짜 메뉴 접기':'지난 날짜 메뉴 보기';
  if(focusKey?.where==='calendar'){
-  const target = [...orderDays.querySelectorAll(focusKey.id?'[data-product-id]':'[data-day-toggle]')].find(button =>
-   focusKey.id?button.dataset.itemDate===focusKey.date&&button.dataset.productId===focusKey.id:button.dataset.dayToggle===focusKey.date
-  );
+  const target = orderDays.querySelector(`[data-day-toggle="${focusKey.date}"]`);
   target?.focus({preventScroll:true});
  }
 }
@@ -229,8 +228,9 @@ function renderCart(focusKey){
  byId('mobile-cart-count').textContent = items.length+'개';
  byId('mobile-cart-total').textContent = money(total);
  byId('cart-total').textContent = money(total);
- byId('cart-delivery-count').textContent = items.length?`배송 ${deliveryCount(items)}일 · 배송비 무료`:'달력에서 날짜나 메뉴를 골라 주세요.';
- byId('open-checkout').disabled = !items.length;
+ const partial = hasPartialDate(items);
+ byId('cart-delivery-count').textContent = partial?'이전에 일부만 담은 날짜가 있어요. 달력에서 그 날짜를 다시 눌러 주세요.':items.length?`배송 ${deliveryCount(items)}일 · 배송비 무료`:'달력에서 날짜를 골라 주세요.';
+ byId('open-checkout').disabled = !items.length||partial;
  byId('open-checkout').textContent = editSession?'수정한 예약 확인 ↗':'배송 정보 입력 ↗';
  if(!items.length){
   cartItems.innerHTML = '<p class="cart-empty">아직 담은 메뉴가 없어요.</p>';
@@ -241,7 +241,8 @@ function renderCart(focusKey){
   const group = sorted.filter(item=>shopProducts.get(item.id).category===category);
   if(!group.length)return '';
   const rows = [...new Set(group.map(item=>item.date))].map(date=>
-   `<div class="cart-day"><p class="cart-date">${formatDay(date)}</p>
+   `<div class="cart-day"><div class="cart-day-heading"><p class="cart-date">${formatDay(date)}</p>
+    <button type="button" class="text-button" data-remove-date="${date}" data-remove-category="${category}" aria-label="${formatDay(date)} ${SUBSCRIPTION_NAMES[category]} 전체 빼기">이날 전체 빼기</button></div>
     ${group.filter(item=>item.date===date).map(item=>{
      const product = shopProducts.get(item.id);
      const allergens = allergensFor(item.id);
@@ -253,7 +254,6 @@ function renderCart(focusKey){
       ${allergens.length?`<p class="order-allergy">⚠ ${allergens.join(' · ')} 포함</p>`:''}
       <div class="cart-line-actions">
        <button type="button" data-portion="${cartKey(date,item.id)}" aria-pressed="${item.portion===1.5}" aria-label="${formatDay(date)} ${product.name} 1.5배">${item.portion===1.5?'✓ ':''}1.5배</button>
-       <button type="button" class="text-button" data-remove-item="${cartKey(date,item.id)}" aria-label="${formatDay(date)} ${product.name} 장바구니에서 빼기">빼기</button>
       </div>
      </div>`;
     }).join('')}
@@ -303,19 +303,17 @@ document.querySelectorAll('[data-order-category]').forEach(button=>{
 });
 
 orderDays.addEventListener('click',event=>{
- const button = event.target.closest('[data-day-toggle],[data-product-id]');
+ const button = event.target.closest('[data-day-toggle]');
  if(!button||button.disabled)return;
- const date = button.dataset.dayToggle||button.dataset.itemDate;
- const id = button.dataset.productId;
+ const date = button.dataset.dayToggle;
  const menu = menuForDate(date,orderCategory);
- if(!isAvailableDate(date,firstOrderDate())||!menu.length||(id&&!menu.includes(id)))return;
+ if(!isAvailableDate(date,firstOrderDate())||!menu.length)return;
  const items = cleanCart(activeCart());
  const keys = new Set(items.map(item=>cartKey(item.date,item.id)));
- const ids = id?[id]:menu;
- const full = ids.every(product=>keys.has(cartKey(date,product)));
- const next = full?items.filter(item=>item.date!==date||!ids.includes(item.id)):items.concat(ids
+ const full = menu.every(product=>keys.has(cartKey(date,product)));
+ const next = full?items.filter(item=>item.date!==date||!menu.includes(item.id)):items.concat(menu
   .filter(product=>!keys.has(cartKey(date,product))).map(product=>({id:product,date,portion:1})));
- updateCart(next,full?'선택한 메뉴를 뺐습니다.':'장바구니에 담았습니다.',{where:'calendar',date,id});
+ updateCart(next,full?'그날의 메뉴를 모두 뺐습니다.':'그날의 메뉴를 모두 담았습니다.',{where:'calendar',date});
 });
 
 byId('cart-all-portion').addEventListener('click',()=>{
@@ -325,15 +323,15 @@ byId('cart-all-portion').addEventListener('click',()=>{
 });
 
 cartItems.addEventListener('click',event=>{
- const button = event.target.closest('[data-portion],[data-remove-item]');
+ const button = event.target.closest('[data-portion],[data-remove-date]');
  if(!button)return;
- const key = button.dataset.portion||button.dataset.removeItem;
+ const {portion:key,removeDate,removeCategory} = button.dataset;
  const items = cleanCart(activeCart());
  const matches = item=>cartKey(item.date,item.id)===key;
  const next = button.dataset.portion
   ? items.map(item=>matches(item)?{...item,portion:item.portion===1.5?1:1.5}:item)
-  : items.filter(item=>!matches(item));
- updateCart(next,button.dataset.portion?'담는 양과 가격을 변경했습니다.':'장바구니에서 뺐습니다.',{where:'cart',key});
+  : items.filter(item=>item.date!==removeDate||shopProducts.get(item.id).category!==removeCategory);
+ updateCart(next,key?'담는 양과 가격을 변경했습니다.':'그날의 메뉴를 모두 뺐습니다.',{where:'cart',key});
 });
 
 byId('order-allergen-options').addEventListener('change',()=>{
@@ -358,7 +356,7 @@ function noLongerAvailable(items){
 
 function openCheckout(){
  const items = activeCart();
- if(!items.length)return;
+ if(!items.length||hasPartialDate(items))return;
  if(noLongerAvailable(items)){
   const message = '일부 메뉴의 예약이 마감됐습니다. 장바구니를 확인해 주세요.';
   if(!editSession)updateCart(cleanCart(items),message);
@@ -386,7 +384,7 @@ checkoutForm.addEventListener('submit',event=>{
  const items = activeCart();
  const error = byId('checkout-error');
  const delivery = deliveryDetails();
- if(!items.length||noLongerAvailable(items)){
+ if(!items.length||noLongerAvailable(items)||hasPartialDate(items)){
   error.textContent='주문할 수 없는 날짜나 메뉴가 있어요. 장바구니를 다시 확인해 주세요.';
   return;
  }

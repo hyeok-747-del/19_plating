@@ -8,7 +8,7 @@
 
 HTML·CSS·Vanilla JavaScript로 만든 날짜 지정 식단 예약 웹앱입니다.
 
-- **첫 번째 페이지** `plating/index.html`에서 월~금 식단 달력을 보고 날짜나 메뉴를 직접 담습니다.
+- **첫 번째 페이지** `plating/index.html`에서 월~금 식단 달력을 보고 날짜별 전체 구성을 담습니다.
 - 반찬 5종, 샐러드 2종을 날짜별로 편성합니다. 장바구니는 두 종류를 구분해 표시하고 개별 메뉴 및 전체 1.5배 선택을 지원합니다.
 - **두 번째 페이지** `plating/detail.html`에는 상품 상세와 USDA FoodData Central 영양정보가 표시됩니다.
 
