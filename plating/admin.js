@@ -109,7 +109,7 @@ function prepGroups(rows){
    const product = products.get(item.id);
    const category = item.category||product?.category;
    const group = prepCategories.includes(category)?category:'other';
-   const name = product?.name||item.name||item.id||'이름 없는 메뉴';
+   const name = item.name||product?.name||item.id||'이름 없는 메뉴';
    if(!groups.has(group))groups.set(group,new Map());
    const menus = groups.get(group);
    if(!menus.has(name))menus.set(name,{name,basic:0,large:0});
@@ -257,7 +257,7 @@ function selectAdminTab(selected){
  if(selected.getAttribute('aria-controls')===prepPanel.id){
   prepDate.value = seoulDay(1);
   renderPrep();
- }else{
+ }else if(selected.id==='admin-delivery-tab'){
   resetDeliveryFilters();
  }
 }

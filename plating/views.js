@@ -1,7 +1,7 @@
-/* 예전 메뉴·구독 주소도 같은 예약 달력으로 연결합니다. */
-const PAGE_TITLES={home:'매일의 건강을 플레이팅하다',order:'월간 메뉴 예약',history:'예약 내역'};
+/* 이번 달 식단과 다음 달 예약은 같은 달력 화면을 사용합니다. */
+const PAGE_TITLES={home:'매일의 건강을 플레이팅하다',menu:'이번 달 식단',order:'다음 달 식단·예약',history:'예약 내역'};
 function navigateTo(page,push=true){
- if(page==='menu'||page==='subscribe')page='order';
+ if(page==='subscribe')page='order';
  if(!Object.hasOwn(PAGE_TITLES,page))page='home';
  if(push){
   const url=new URL(location.href);
@@ -9,15 +9,18 @@ function navigateTo(page,push=true){
   url.hash='';
   history.pushState({page},'',url);
  }
- document.querySelectorAll('[data-page]').forEach(section=>section.hidden=section.dataset.page!==page);
+ const sectionPage=page==='menu'?'order':page;
+ document.querySelectorAll('[data-page]').forEach(section=>section.hidden=section.dataset.page!==sectionPage);
  document.querySelectorAll('header nav a').forEach(link=>{
-  if(new URL(link.href).searchParams.get('page')===page)link.setAttribute('aria-current','page');
+  const target=new URL(link.href).searchParams.get('page');
+  if(target===page||(page==='order'&&target==='menu'))link.setAttribute('aria-current','page');
   else link.removeAttribute('aria-current');
  });
  document.title=PAGE_TITLES[page]+' · PLATING';
  document.body.dataset.currentPage=page;
+ showMenuView(page);
  window.scrollTo({top:0,behavior:'instant'});
- const heading=document.querySelector(`[data-page="${page}"] h1,[data-page="${page}"] h2`);
+ const heading=document.querySelector(`[data-page="${sectionPage}"] h1,[data-page="${sectionPage}"] h2`);
  if(push&&heading){
   heading.setAttribute('tabindex','-1');
   heading.focus({preventScroll:true});
@@ -35,13 +38,17 @@ document.addEventListener('click',event=>{
 });
 window.addEventListener('popstate',()=>navigateTo(new URLSearchParams(location.search).get('page')||location.hash.slice(1)||'home',false));
 
-document.querySelector('#home-side-products').innerHTML=PRODUCTS.filter(product=>product.category==='side').slice(0,3).map(product=>
- `<article class="product-card">
-  <a class="product-image" href="detail.html?id=${product.id}"><img src="${product.image}" alt="${product.name}" loading="lazy"></a>
-  <div class="product-meta"><span>마른반찬</span><span>${money(product.price)}</span></div>
-  <h3><a href="detail.html?id=${product.id}">${product.name}</a></h3><p>${product.description}</p>
- </article>`
-).join('');
+function renderHomeMenus(){
+ document.querySelector('#home-side-products').innerHTML=[...menuProducts.values()].filter(product=>product.category==='side').slice(0,3).map(product=>
+  `<article class="product-card">
+   ${product.image?`<a class="product-image" href="detail.html?id=${product.id}"><img src="${product.image}" alt="${escapeHTML(product.name)}" loading="lazy"></a>`:''}
+   <div class="product-meta"><span>반찬</span><span>${money(product.price)}</span></div>
+   <h3><a href="detail.html?id=${product.id}">${escapeHTML(product.name)}</a></h3>${product.description?`<p>${escapeHTML(product.description)}</p>`:''}
+  </article>`
+ ).join('');
+}
+renderHomeMenus();
+window.addEventListener('plating-menu-change',renderHomeMenus);
 
 
 // 이용후기 슬라이드 데이터

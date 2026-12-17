@@ -54,7 +54,7 @@ const nutritionUnits=['kcal','g','g','g','g','mg'];
 
 // 같은 배송일에는 항상 같은 메뉴가 나오도록 평일 순서대로 편성합니다.
 const MENU_CYCLE=[['green','chicken'],['tofu','sweetpotato'],['egg','mushroom'],['salmon','chickpea'],['shrimp','pumpkin'],['bulgogi','beet'],['chicken','chickpea'],['tofu','beet'],['egg','pumpkin'],['salmon','sweetpotato'],['shrimp','mushroom'],['bulgogi','green']];
-function menuForDate(dateString,category='salad'){
+function sampleMenuForDate(dateString,category='salad'){
  const date=new Date(dateString+'T00:00:00Z');
  const weekday=date.getUTCDay();
  if(!SHIPPING_DAYS.includes(weekday))return [];

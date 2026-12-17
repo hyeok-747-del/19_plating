@@ -1,10 +1,20 @@
 /* 개인 인증키는 화면 입력을 권장합니다. 배포 소스에 비밀 키를 넣지 마세요. */
 const API_CONFIG={key:'',baseUrl:'https://api.nal.usda.gov/fdc/v1'};
 const productId=new URLSearchParams(location.search).get('id');
-const product=PRODUCTS.find(p=>p.id===productId);
+const product=menuProducts.get(productId);
 const detail=document.querySelector('#product-detail');
 let activeRequest=null;
 if(!product){detail.innerHTML='<section class="empty-state"><h1>상품을 찾을 수 없습니다.</h1><p>메뉴 목록에서 상품을 다시 선택해 주세요.</p><a class="button" href="index.html?page=menu">상품 목록으로</a></section>';document.querySelector('.api-section').hidden=true;}
+else if(!product.ingredients){
+ document.title=`${product.name} · PLATING`;
+ detail.innerHTML=`<section class="detail-hero"><div>
+  <p class="eyebrow">${CATEGORIES[product.category]}</p>
+  <h1>${escapeHTML(product.name)}</h1><strong class="detail-price">${money(product.price)}</strong>
+  <p class="small muted">재료와 알레르기 성분은 주문 전에 문의해 주세요.</p>
+  <a class="button" href="index.html?page=order">달력에서 예약하기 ↗</a>
+ </div></section>`;
+ document.querySelector('.api-section').hidden=true;
+}
 else{document.title=`${product.name} · PLATING`;detail.innerHTML=`<section class="detail-hero">${product.image?`<img class="detail-photo" src="${product.image}" alt="${product.name}">`:''}<div><p class="eyebrow">${CATEGORIES[product.category]} · ${product.badge}</p><h1>${product.name}</h1><p class="detail-description">${product.description} 바쁜 하루에도 나를 위한 식사를 챙길 수 있도록, 신선한 재료를 정성껏 담았습니다.</p><strong class="detail-price">${money(product.price)}</strong><p class="small muted">총중량 ${product.weight}g · 과제용 샘플 상품</p><a class="button" href="index.html?page=order">달력에서 예약하기 ↗</a><div class="ingredients"><h3>정직하게 담은 식재료</h3><table><caption class="sr-only">구성 식재료 및 원산지</caption><thead><tr><th>식재료</th><th>원산지</th></tr></thead><tbody>${product.ingredients.map(([name,origin])=>`<tr><td>${name}</td><td>${origin}</td></tr>`).join('')}</tbody></table><p class="allergy-note">알레르기 유발 성분: <strong>${product.allergens.join(', ')||'등록된 성분 없음'}</strong></p><p class="small muted">샘플의 등록 성분 기준이며, 실제 제조 환경의 교차 접촉은 확인되지 않았습니다.</p></div></div></section><section class="nutrition-section"><div class="section-heading"><div><p class="eyebrow">균형을 생각하는 한 끼</p><h2>상품 영양정보</h2></div><span class="small muted">1개 전체 ${product.weight}g 기준 · 샘플값</span></div><div class="nutrition-grid">${product.nutrition.map((value,i)=>`<div><span>${nutritionLabels[i]}</span><strong>${value}<small>${nutritionUnits[i]}</small></strong></div>`).join('')}</div></section>`;document.querySelector('#api-query').value=product.query;document.querySelector('#api-key').value=API_CONFIG.key;document.querySelector('#api-form').addEventListener('submit',e=>{e.preventDefault();loadNutrition();});queueMicrotask(loadNutrition);}
 // USDA 검색 응답의 foodNutrients를 영양소 ID로 읽습니다. SR Legacy의 100g 기준값입니다.
 const USDA_NUTRIENTS=[[1008,2047,2048],[1005],[1003],[1004],[2000,1063],[1093]];

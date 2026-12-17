@@ -1,12 +1,17 @@
 /* 장바구니와 예약 내역은 브라우저에 저장합니다. */
 const ORDER_STORAGE_KEY = 'plating.orders.v1';
 const LEGACY_STORAGE_KEY = 'plating.subscriptions.v1';
-const ORDER_CATEGORIES = ['side','salad'];
-const shopProducts = new Map(PRODUCTS.map(product => [product.id,product]));
+const ORDER_CATEGORIES = MENU_CATEGORIES;
+const RESERVATION_START_DAY = 15;
+const shopProducts = menuProducts;
 const shopDate = new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Seoul',year:'numeric',month:'2-digit',day:'2-digit'});
 const dateLabel = new Intl.DateTimeFormat('ko-KR',{timeZone:'UTC',month:'long',day:'numeric',weekday:'short'});
+const monthLabel = new Intl.DateTimeFormat('ko-KR',{timeZone:'UTC',year:'numeric',month:'long'});
 const byId = id => document.getElementById(id);
 const orderDays = byId('order-days');
+const planForm = byId('order-plan-form');
+const planWeek = planForm.elements.week;
+const planSummary = byId('order-plan-summary');
 const cartItems = byId('order-cart-items');
 const checkout = byId('checkout-dialog');
 const checkoutForm = byId('checkout-form');
@@ -16,7 +21,8 @@ const cartDock = byId('order-cart-dock');
 const mobileLayout = matchMedia('(max-width: 1080px)');
 const deliveryFieldNames = ['customer','phone','complex','building','unit','deliveryNotes'];
 let orderCategory = 'side';
-let displayedMonth = monthOf(shopDate.format(new Date()));
+let shownWindow = orderWindow();
+let bookingView = false;
 let checkedAllergens = [];
 let editSession = null;
 let pendingDeletion = null;
@@ -38,16 +44,27 @@ function monthOf(value){
  return new Date(value.slice(0,7)+'-01T00:00:00Z');
 }
 
-function firstOrderDate(){
- const today = new Date(shopDate.format(new Date())+'T00:00:00Z');
- today.setUTCDate(today.getUTCDate()+1);
- return isoDate(today);
+function shiftDate(value,days){
+ const date = new Date(value+'T00:00:00Z');
+ date.setUTCDate(date.getUTCDate()+days);
+ return isoDate(date);
 }
 
-function isAvailableDate(date,firstDay){
- if(typeof date!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(date)||date<firstDay)return false;
- const parsed = new Date(date+'T00:00:00Z');
- return SHIPPING_DAYS.includes(parsed.getUTCDay())&&isoDate(parsed)===date;
+function orderWindow(now=new Date()){
+ const today = shopDate.format(now);
+ const [year,month] = today.split('-').map(Number);
+ const opensOn = isoDate(new Date(Date.UTC(year,month-1,RESERVATION_START_DAY)));
+ const firstDay = isoDate(new Date(Date.UTC(year,month,1)));
+ const lastDay = isoDate(new Date(Date.UTC(year,month+1,0)));
+ return {today,opensOn,closesOn:shiftDate(firstDay,-1),firstDay,lastDay,isOpen:today>=opensOn};
+}
+
+function isInDeliveryMonth(date,{firstDay,lastDay}){
+ return date>=firstDay&&date<=lastDay;
+}
+
+function canChangeReservation(range){
+ return bookingView&&range.isOpen&&(!editSession||editSession.firstDay===range.firstDay);
 }
 
 function formatDay(date){
@@ -62,11 +79,10 @@ function activeCart(){
  return editSession?editSession.items:shopState.cart;
 }
 
-function cleanCart(items){
+function cleanCart(items,range=orderWindow()){
  const valid = new Map();
- const firstDay = firstOrderDate();
  for(const item of items){
-  if(!item||!isAvailableDate(item.date,firstDay))continue;
+  if(!item||!isInDeliveryMonth(item.date,range)||!isDeliveryDate(item.date))continue;
   const product = shopProducts.get(item.id);
   if(!product||!ORDER_CATEGORIES.includes(product.category)||!menuForDate(item.date,product.category).includes(item.id))continue;
   valid.set(cartKey(item.date,item.id),{id:item.id,date:item.date,portion:item.portion===1.5?1.5:1});
@@ -119,8 +135,14 @@ function updateCart(items,message,focusKey){
  byId('cart-status').textContent = message;
 }
 
+function orderItemProduct(item){
+ const product = shopProducts.get(item.id);
+ const saved = editSession?.originalItems.get(cartKey(item.date,item.id));
+ return saved?{...product,name:saved.name??product.name,price:saved.unitPrice??product.price}:product;
+}
+
 function itemPrice(item){
- return Math.round(shopProducts.get(item.id).price*item.portion);
+ return Math.round(orderItemProduct(item).price*item.portion);
 }
 
 function cartAmount(items){
@@ -129,6 +151,62 @@ function cartAmount(items){
 
 function deliveryCount(items){
  return new Set(items.map(item=>item.date)).size;
+}
+
+function missingMenuItems(items,dates){
+ const keys = new Set(items.map(item=>cartKey(item.date,item.id)));
+ return dates.flatMap(date=>menuForDate(date,orderCategory)
+  .filter(id=>!keys.has(cartKey(date,id)))
+  .map(id=>({id,date,portion:1})));
+}
+
+function planWeekdays(){
+ return Array.from(planForm.querySelectorAll('[name="weekday"]:checked'),input=>Number(input.value)-1);
+}
+
+function twoWeekDates(week,weekdays,range){
+ if(!week)return [];
+ const dates = [...weekdays,...weekdays.map(weekday=>weekday+7)].map(offset=>shiftDate(week,offset));
+ if(!dates.every(date=>isInDeliveryMonth(date,range)&&isDeliveryDate(date)))return [];
+ return dates.filter(date=>menuForDate(date,orderCategory).length);
+}
+
+function planDates(weekdays,range){
+ if(!canChangeReservation(range)||!weekdays.length)return [];
+ if(planForm.elements.period.value==='two-weeks')return twoWeekDates(planWeek.value,weekdays,range);
+ const dates = [];
+ for(let date=range.firstDay;date<=range.lastDay;date=shiftDate(date,1)){
+  const weekday = (new Date(date+'T00:00:00Z').getUTCDay()+6)%7;
+  if(weekdays.includes(weekday)&&menuForDate(date,orderCategory).length)dates.push(date);
+ }
+ return dates;
+}
+
+function renderPlan(range){
+ const weekdays = planWeekdays();
+ const twoWeeks = planForm.elements.period.value==='two-weeks';
+ byId('order-plan-start').hidden = !twoWeeks;
+ if(twoWeeks){
+  const previous = planWeek.value;
+  const options = [];
+  const firstWeekday = (new Date(range.firstDay+'T00:00:00Z').getUTCDay()+6)%7;
+  for(let week=shiftDate(range.firstDay,-firstWeekday);week<=range.lastDay;week=shiftDate(week,7)){
+   const dates = twoWeekDates(week,weekdays,range);
+   if(dates.length)options.push(new Option(`${formatDay(dates[0])} 첫 배송`,week));
+  }
+  planWeek.replaceChildren(...(options.length?options:[new Option('선택 가능한 시작 주 없음','')]));
+  planWeek.disabled = !options.length;
+  if(options.some(option=>option.value===previous))planWeek.value=previous;
+ }
+
+ const dates = planDates(weekdays,range);
+ const added = missingMenuItems(activeCart(),dates);
+ const category = SUBSCRIPTION_NAMES[orderCategory];
+ if(!weekdays.length)planSummary.textContent = '매주 받을 요일을 선택해 주세요.';
+ else if(!dates.length)planSummary.textContent = '받을 수 있는 날짜가 없어요. 요일이나 기간을 바꿔 보세요.';
+ else if(!added.length)planSummary.textContent = `${category} ${dates.length}일치가 이미 담겨 있어요.`;
+ else planSummary.textContent = `${category} 배송 ${dates.length}회 · 예상 추가 금액 ${money(cartAmount(added))}`;
+ byId('add-order-plan').disabled = !added.length;
 }
 
 function hasPartialDate(items){
@@ -141,63 +219,105 @@ function allergensFor(id){
  return shopProducts.get(id).allergens.filter(name=>checkedAllergens.includes(name));
 }
 
-function renderCatalog(){
- const catalog=byId('order-catalog');
- if(catalog.dataset.category===orderCategory)return;
- catalog.dataset.category=orderCategory;
- catalog.innerHTML=PRODUCTS.filter(product=>product.category===orderCategory).map(product=>
-  `<a href="detail.html?id=${product.id}"><img src="${product.image}" alt="" loading="lazy"><strong>${product.name}</strong><small>${money(product.price)}</small></a>`
- ).join('');
+function renderCatalog(ids){
+ const catalog = byId('order-catalog');
+ const key = [...ids].join(',');
+ if(catalog.dataset.menuIds===key)return;
+ catalog.dataset.menuIds=key;
+ catalog.innerHTML=[...ids].map(id=>{
+  const product = shopProducts.get(id);
+  return `<a href="detail.html?id=${id}">${product.image?`<img src="${product.image}" alt="" loading="lazy">`:''}<strong>${escapeHTML(product.name)}</strong><small>${money(product.price)}</small></a>`;
+ }).join('');
 }
 
-function renderCalendar(focusKey){
- renderCatalog();
+function renderCalendar(focusKey,range=orderWindow()){
+ const displayedMonth = monthOf(bookingView?range.firstDay:range.today);
+ const published = !bookingView||range.isOpen;
+ const canBook = canChangeReservation(range);
+ byId('order').classList.toggle('is-booking',canBook);
+ byId('order-categories').hidden = !published;
+ byId('order-calendar-board').hidden = !published;
+ byId('order-catalog-details').hidden = true;
+ byId('order-plan').hidden = true;
+ byId('jump-order-dates').hidden = true;
+ cartDock.hidden = !canBook;
+ byId('open-mobile-cart').hidden = !canBook;
+ byId('cart-error').hidden = !canBook;
+
+ byId('order-month-title').textContent = monthLabel.format(displayedMonth);
+ const notice = byId('order-reservation-window');
+ notice.hidden = !bookingView;
+ if(bookingView)notice.textContent = range.isOpen
+  ? `${formatDay(range.closesOn)}까지 예약받아요. 배송받을 날짜를 골라 주세요.`
+  : `${formatDay(range.opensOn)}부터 식단을 보고 예약할 수 있어요.`;
+ if(!published){
+  orderDays.replaceChildren();
+  return;
+ }
+
  const year = displayedMonth.getUTCFullYear();
  const month = displayedMonth.getUTCMonth();
- const firstDay = firstOrderDate();
- const selected = new Set(activeCart().map(item=>cartKey(item.date,item.id)));
+ const selected = new Set(canBook?activeCart().map(item=>cartKey(item.date,item.id)):[]);
  const leadingDays = (displayedMonth.getUTCDay()+6)%7;
  const markup = ['<span class="order-day-gap" aria-hidden="true"></span>'.repeat(leadingDays)];
  const length = new Date(Date.UTC(year,month+1,0)).getUTCDate();
+ const monthMenus = new Set();
 
- byId('order-month-title').textContent = `${year}년 ${month+1}월`;
- byId('order-previous').disabled = displayedMonth<=monthOf(shopDate.format(new Date()));
+ const samplePrices = menuPlan.months[isoDate(displayedMonth).slice(0,7)]?'':' · 예시 가격';
+ byId('order-calendar-hint').textContent = `월~금 배송${samplePrices}`;
  document.querySelectorAll('[data-order-category]').forEach(button=>{
   button.setAttribute('aria-pressed',String(button.dataset.orderCategory===orderCategory));
  });
 
  for(let day=1;day<=length;day++){
-  const date = isoDate(new Date(Date.UTC(year,month,day)));
+  const dayDate = new Date(Date.UTC(year,month,day));
+  const date = isoDate(dayDate);
+  const ships = SHIPPING_DAYS.includes(dayDate.getUTCDay());
   const menu = menuForDate(date,orderCategory);
-  const available = isAvailableDate(date,firstDay);
+  if(canBook)for(const id of menu)monthMenus.add(id);
+  const available = canBook&&menu.length>0;
   const count = menu.filter(id=>selected.has(cartKey(date,id))).length;
   const full = menu.length>0&&count===menu.length;
   const price = cartAmount(menu.map(id=>({id,portion:1})));
-  const status = !menu.length?'배송 없음':!available?'마감':full?'✓ 담김':count?'일부 담김':'';
+  let status = '';
+  if(!ships)status='배송 없음';
+  else if(!menu.length)status='식단 편성 전';
+  else if(full)status='✓ 담김';
+  else if(count)status='일부 담김';
+  else if(available)status='담기';
   const dateAction = full?'전체 빼기':count?'나머지 메뉴 담기':`${money(price)} 구성 담기`;
-  markup.push(`<article class="order-day ${available?'':'order-day-closed'} ${count?'order-day-selected':''}" data-calendar-date="${date}">
-   <button type="button" class="order-day-button" data-day-toggle="${date}" ${available?'':'disabled'} aria-pressed="${full}"
-     aria-label="${formatDay(date)} ${SUBSCRIPTION_NAMES[orderCategory]} ${available?dateAction:status}" aria-describedby="day-menu-${date}">
+  const dateControl = available?`<button type="button" class="order-day-content order-day-button" data-day-toggle="${date}" aria-pressed="${full}"
+     aria-label="${formatDay(date)} ${SUBSCRIPTION_NAMES[orderCategory]} ${dateAction}" aria-describedby="day-menu-${date}">`:
+   '<div class="order-day-content">';
+  markup.push(`<article class="order-day ${menu.length?'':'order-day-closed'} ${count?'order-day-selected':''}" data-calendar-date="${date}">
+   ${dateControl}
     <span class="order-day-heading"><time datetime="${date}"><strong>${day}</strong><span>${formatDay(date)}</span></time><span class="order-day-state">${status}</span></span>
    <span class="order-day-menu" id="day-menu-${date}">${menu.map(id=>{
     const product = shopProducts.get(id);
     const allergens = allergensFor(id);
-    return `<span class="calendar-item"><span class="calendar-item-text"><strong>${product.name}</strong><small>${money(product.price)}${allergens.length?` <span class="order-allergy" title="${allergens.join(', ')}">⚠</span>`:''}</small></span></span>`;
+     return `<span class="calendar-item"><span class="calendar-item-text"><strong>${escapeHTML(product.name)}</strong><small>${money(product.price)}${allergens.length?` <span class="order-allergy" title="${allergens.join(', ')}">⚠</span>`:''}</small></span></span>`;
    }).join('')}</span>
    ${menu.length?`<span class="order-day-price">${menu.length}종 ${money(price)}</span>`:''}
-   </button>
+   ${available?'</button>':'</div>'}
   </article>`);
  }
 
  orderDays.innerHTML = markup.join('');
- byId('jump-order-dates').hidden = !orderDays.querySelector('[data-day-toggle]:not(:disabled)');
+ const hasOrderableDays = Boolean(orderDays.querySelector('[data-day-toggle]'));
+ byId('jump-order-dates').hidden = !hasOrderableDays;
+ byId('order-plan').hidden = !hasOrderableDays;
+ if(hasOrderableDays){
+  byId('order-catalog-details').hidden = false;
+  renderCatalog(monthMenus);
+  renderPlan(range);
+ }
  if(focusKey?.where==='calendar'){
   const target = orderDays.querySelector(`[data-day-toggle="${focusKey.date}"]`);
   target?.focus({preventScroll:true});
  }
 }
 
-function renderCart(focusKey){
+function renderCart(focusKey,range){
  const items = activeCart();
  const total = cartAmount(items);
  const allLarge = items.length>0&&items.every(item=>item.portion===1.5);
@@ -212,8 +332,13 @@ function renderCart(focusKey){
  byId('mobile-cart-total').textContent = money(total);
  byId('cart-total').textContent = money(total);
  const partial = hasPartialDate(items);
- byId('cart-delivery-count').textContent = partial?'이전에 일부만 담은 날짜가 있어요. 달력에서 그 날짜를 다시 눌러 주세요.':items.length?`배송 ${deliveryCount(items)}일 · 배송비 무료`:'달력에서 날짜를 골라 주세요.';
- byId('open-checkout').disabled = !items.length||partial;
+ const canBook = canChangeReservation(range);
+ let cartMessage = '다음 달 달력에서 날짜를 골라 주세요.';
+ if(!canBook)cartMessage=closedReservationMessage(range);
+ else if(partial)cartMessage='이전에 일부만 담은 날짜가 있어요. 달력에서 그 날짜를 다시 눌러 주세요.';
+ else if(items.length)cartMessage=`배송 ${deliveryCount(items)}일 · 배송비 무료`;
+ byId('cart-delivery-count').textContent = cartMessage;
+ byId('open-checkout').disabled = !items.length||partial||!canBook||noLongerAvailable(items,range);
  byId('open-checkout').textContent = editSession?'수정한 예약 확인 ↗':'배송 정보 입력 ↗';
  if(!items.length){
   cartItems.innerHTML = '<p class="cart-empty">아직 담은 메뉴가 없어요.</p>';
@@ -227,12 +352,12 @@ function renderCart(focusKey){
    `<div class="cart-day"><div class="cart-day-heading"><p class="cart-date">${formatDay(date)}</p>
     <button type="button" class="text-button" data-remove-date="${date}" data-remove-category="${category}" aria-label="${formatDay(date)} ${SUBSCRIPTION_NAMES[category]} 전체 빼기">이날 전체 빼기</button></div>
     ${group.filter(item=>item.date===date).map(item=>{
-     const product = shopProducts.get(item.id);
+      const product = orderItemProduct(item);
      const allergens = allergensFor(item.id);
      return `<div class="cart-line">
       <div class="cart-line-top">
        <a href="detail.html?id=${item.id}" title="${escapeHTML(product.name)}">${escapeHTML(product.name)}</a>
-       <button type="button" data-portion="${cartKey(date,item.id)}" aria-pressed="${item.portion===1.5}" aria-label="${formatDay(date)} ${product.name} 1.5배">${item.portion===1.5?'✓ ':''}1.5배</button>
+       <button type="button" data-portion="${cartKey(date,item.id)}" aria-pressed="${item.portion===1.5}" aria-label="${formatDay(date)} ${escapeHTML(product.name)} 1.5배">${item.portion===1.5?'✓ ':''}1.5배</button>
        <strong>${money(itemPrice(item))}</strong>
       </div>
       ${allergens.length?`<p class="order-allergy">⚠ ${allergens.join(' · ')} 포함</p>`:''}
@@ -252,25 +377,25 @@ function renderCart(focusKey){
 }
 
 function renderOrder(focusKey){
- renderCalendar(focusKey);
- renderCart(focusKey);
+ const range = orderWindow();
+ renderCalendar(focusKey,range);
+ renderCart(focusKey,range);
 }
 
-function moveMonth(offset){
- const year = displayedMonth.getUTCFullYear();
- const month = displayedMonth.getUTCMonth();
- const next = new Date(Date.UTC(year,month+offset,1));
- if(next<monthOf(shopDate.format(new Date())))return;
- displayedMonth = next;
- renderCalendar();
+function showMenuView(page){
+ bookingView=page==='order';
+ if(!bookingView){
+  if(mobileCart.open)mobileCart.close();
+  if(checkout.open)checkout.close();
+ }
+ if(page!=='menu'&&page!=='order')return;
+ document.querySelectorAll('[data-order-view]').forEach(link=>{
+  if(link.dataset.orderView===page)link.setAttribute('aria-current','page');
+  else link.removeAttribute('aria-current');
+ });
+ renderOrder();
 }
 
-byId('order-previous').addEventListener('click',()=>moveMonth(-1));
-byId('order-next').addEventListener('click',()=>moveMonth(1));
-byId('order-this-month').addEventListener('click',()=>{
- displayedMonth=monthOf(shopDate.format(new Date()));
- renderCalendar();
-});
 byId('jump-order-dates').addEventListener('click',()=>{
  const first = orderDays.querySelector('[data-day-toggle]:not(:disabled)');
  first?.focus({preventScroll:true});
@@ -288,14 +413,30 @@ orderDays.addEventListener('click',event=>{
  const button = event.target.closest('[data-day-toggle]');
  if(!button||button.disabled)return;
  const date = button.dataset.dayToggle;
+ const range = orderWindow();
+ if(!canChangeReservation(range)||!isInDeliveryMonth(date,range)||!isDeliveryDate(date))return;
  const menu = menuForDate(date,orderCategory);
- if(!isAvailableDate(date,firstOrderDate())||!menu.length)return;
- const items = cleanCart(activeCart());
- const keys = new Set(items.map(item=>cartKey(item.date,item.id)));
- const full = menu.every(product=>keys.has(cartKey(date,product)));
- const next = full?items.filter(item=>item.date!==date||!menu.includes(item.id)):items.concat(menu
-  .filter(product=>!keys.has(cartKey(date,product))).map(product=>({id:product,date,portion:1})));
+ if(!menu.length)return;
+ const items = cleanCart(activeCart(),range);
+ const added = missingMenuItems(items,[date]);
+ const full = !added.length;
+ const next = full?items.filter(item=>item.date!==date||!menu.includes(item.id)):items.concat(added);
  updateCart(next,full?'그날의 메뉴를 모두 뺐습니다.':'그날의 메뉴를 모두 담았습니다.',{where:'calendar',date});
+});
+
+planForm.addEventListener('change',()=>renderPlan(orderWindow()));
+planForm.addEventListener('submit',event=>{
+ event.preventDefault();
+ const range = orderWindow();
+ const dates = planDates(planWeekdays(),range);
+ const items = cleanCart(activeCart(),range);
+ const added = missingMenuItems(items,dates);
+ if(!added.length){
+  renderPlan(range);
+  return;
+ }
+ updateCart(items.concat(added),`${SUBSCRIPTION_NAMES[orderCategory]} ${dates.length}일치를 담았습니다.`);
+ planSummary.focus({preventScroll:true});
 });
 
 byId('cart-all-portion').addEventListener('click',()=>{
@@ -327,6 +468,7 @@ byId('order-allergen-options').addEventListener('change',()=>{
 });
 
 byId('open-mobile-cart').addEventListener('click',()=>{
+ if(!canChangeReservation(orderWindow()))return;
  mobileCart.append(cartPanel);
  mobileCart.showModal();
  byId('close-mobile-cart').focus();
@@ -337,22 +479,34 @@ mobileLayout.addEventListener('change',event=>{
  if(!event.matches&&mobileCart.open)mobileCart.close();
 });
 
-function noLongerAvailable(items){
- return cleanCart(items).length!==items.length;
+function noLongerAvailable(items,range){
+ return cleanCart(items,range).length!==items.length;
+}
+
+function closedReservationMessage(range){
+ if(editSession)return '이 예약의 수정 기간이 끝났어요.';
+ return `다음 달 식단 예약은 ${formatDay(range.opensOn)}부터예요.`;
 }
 
 function openCheckout(){
+ refreshMenuPlan();
  const items = activeCart();
- if(!items.length||hasPartialDate(items))return;
- if(noLongerAvailable(items)){
-  const message = '일부 메뉴의 예약이 마감됐습니다. 장바구니를 확인해 주세요.';
-  if(!editSession)updateCart(cleanCart(items),message);
+ if(!items.length)return;
+ const range = orderWindow();
+ if(!canChangeReservation(range)){
+  byId('cart-error').textContent=closedReservationMessage(range);
+  return;
+ }
+ if(noLongerAvailable(items,range)){
+  const message = '접수가 끝난 날짜가 있어요. 장바구니를 확인해 주세요.';
+  if(!editSession)updateCart(cleanCart(items,range),message);
   byId('cart-error').textContent=message;
   return;
  }
+ if(hasPartialDate(items))return;
  if(mobileCart.open)mobileCart.close();
  byId('checkout-error').textContent='';
- byId('checkout-order-summary').textContent=`메뉴 ${items.length}개 · 배송 ${deliveryCount(items)}일 · ${money(cartAmount(items))}`;
+ byId('checkout-order-summary').textContent=`${monthLabel.format(monthOf(range.firstDay))} 배송 ${deliveryCount(items)}일 · 메뉴 ${items.length}개 · ${money(cartAmount(items))}`;
  checkout.showModal();
 }
 byId('open-checkout').addEventListener('click',openCheckout);
@@ -368,13 +522,21 @@ function deliveryDetails(){
 
 checkoutForm.addEventListener('submit',event=>{
  event.preventDefault();
+ refreshMenuPlan();
+ if(!checkout.open)return;
+ const now = new Date();
+ const range = orderWindow(now);
  const items = activeCart();
  const error = byId('checkout-error');
- const delivery = deliveryDetails();
- if(!items.length||noLongerAvailable(items)||hasPartialDate(items)){
+ if(!canChangeReservation(range)){
+  error.textContent=closedReservationMessage(range);
+  return;
+ }
+ if(!items.length||noLongerAvailable(items,range)||hasPartialDate(items)){
   error.textContent='주문할 수 없는 날짜나 메뉴가 있어요. 장바구니를 다시 확인해 주세요.';
   return;
  }
+ const delivery = deliveryDetails();
  if(!delivery||!checkoutForm.elements.consent.checked){
   error.textContent='배송 정보와 내역 저장 동의를 확인해 주세요.';
   return;
@@ -384,14 +546,14 @@ checkoutForm.addEventListener('submit',event=>{
   error.textContent='다른 창에서 예약 내역이 변경됐어요. 이 창을 닫고 예약을 다시 열어 주세요.';
   return;
  }
- const now = new Date().toISOString();
+ const timestamp = now.toISOString();
  const order = {
   ...delivery,
   id:previous?.id||crypto.randomUUID(),
-  createdAt:previous?.createdAt||now,
-  updatedAt:now,
+  createdAt:previous?.createdAt||timestamp,
+  updatedAt:timestamp,
   items:items.map(item=>{
-   const product = shopProducts.get(item.id);
+    const product = orderItemProduct(item);
    return {...item,name:product.name,category:product.category,unitPrice:product.price,price:itemPrice(item)};
   }),
   total:cartAmount(items),
@@ -410,19 +572,19 @@ checkoutForm.addEventListener('submit',event=>{
 });
 
 function startEdit(order){
- if(noLongerAvailable(order.items)){
-  byId('history-status').textContent='이미 지난 날짜나 판매가 끝난 메뉴가 있어 이 예약은 내역에서만 확인할 수 있어요.';
+ const range = orderWindow();
+ if(!range.isOpen||!order.items.length||noLongerAvailable(order.items,range)||hasPartialDate(order.items)){
+  byId('history-status').textContent='예약 수정은 접수 중인 날짜의 기존 식단을 선택할 수 있을 때 가능해요.';
   return;
  }
  if(editSession)endEdit();
  const fields = Object.fromEntries(deliveryFieldNames.map(name=>[name,checkoutForm.elements[name].value]));
- editSession={id:order.id,updatedAt:order.updatedAt,items:cleanCart(order.items),fields,consent:checkoutForm.elements.consent.checked};
+ const originalItems = new Map(order.items.map(item=>[cartKey(item.date,item.id),item]));
+ editSession={id:order.id,updatedAt:order.updatedAt,firstDay:range.firstDay,items:cleanCart(order.items,range),originalItems,fields,consent:checkoutForm.elements.consent.checked};
  deliveryFieldNames.forEach(name=>checkoutForm.elements[name].value=order[name]||'');
  checkoutForm.elements.consent.checked=false;
  const first = [...editSession.items].sort((a,b)=>a.date.localeCompare(b.date))[0];
- displayedMonth=monthOf(first.date);
  orderCategory=shopProducts.get(first.id).category;
- renderOrder();
  navigateTo('order');
 }
 
@@ -430,18 +592,21 @@ function endEdit(){
  deliveryFieldNames.forEach(name=>checkoutForm.elements[name].value=editSession.fields[name]);
  checkoutForm.elements.consent.checked=editSession.consent;
  editSession=null;
- renderOrder();
 }
 
 byId('cancel-order-edit').addEventListener('click',()=>{
  endEdit();
+ renderOrder();
  if(mobileCart.open)mobileCart.close();
  navigateTo('history');
 });
 
-function renderSavedOrder(order){
+function renderSavedOrder(order,range){
  const items = [...order.items].sort((a,b)=>a.date.localeCompare(b.date));
  const dates = [...new Set(items.map(item=>item.date))];
+ const month = dates.length&&dates[0].slice(0,7)===dates.at(-1).slice(0,7)
+  ? `${monthLabel.format(monthOf(dates[0]))} `:'';
+ const editable = range.isOpen&&items.length&&!noLongerAvailable(items,range)&&!hasPartialDate(items);
  const details = dates.map(date=>`<div class="history-menu"><strong>${escapeHTML(date)}</strong>
   ${ORDER_CATEGORIES.map(category=>{
    const lines=items.filter(item=>item.date===date&&item.category===category);
@@ -452,13 +617,13 @@ function renderSavedOrder(order){
  </div>`).join('');
  return `<article class="history-card">
   <div><span class="pill">이 기기에 저장됨</span><h3>${escapeHTML(order.customer)}님의 예약</h3>
-   <p>배송 ${dates.length}일 · 메뉴 ${items.length}개</p>
+   <p>${month}배송 ${dates.length}일 · 메뉴 ${items.length}개</p>
    <p>${escapeHTML(order.complexName)} ${escapeHTML(order.building)}동 ${escapeHTML(order.unit)}호 · ${escapeHTML(order.phone)}</p>
    ${order.deliveryNotes?`<p class="delivery-notes-preview">배송 요청사항 · ${escapeHTML(order.deliveryNotes)}</p>`:''}
    <details><summary>배송일별 예약 보기</summary>${details}</details>
   </div>
   <div class="history-actions"><strong>${money(order.total)}</strong>
-   <button class="secondary" type="button" data-edit-order="${escapeHTML(order.id)}">예약 수정</button>
+    ${editable?`<button class="secondary" type="button" data-edit-order="${escapeHTML(order.id)}">예약 수정</button>`:''}
    <button class="text-button danger" type="button" data-delete-order="${escapeHTML(order.id)}">내역 삭제</button>
   </div>
  </article>`;
@@ -494,7 +659,8 @@ function renderLegacyOrder(record){
 }
 
 function renderHistory(){
- const entries = shopState.orders.map(renderSavedOrder).concat(legacyOrders.map(renderLegacyOrder));
+ const range = orderWindow();
+ const entries = shopState.orders.map(order=>renderSavedOrder(order,range)).concat(legacyOrders.map(renderLegacyOrder));
  byId('count').textContent = entries.length;
  byId('subscriptions').innerHTML = entries.length?entries.join(''):
   '<div class="empty-state"><h3>저장한 예약이 없어요</h3><a href="index.html?page=order">달력에서 메뉴 담기 ↗</a></div>';
@@ -529,7 +695,10 @@ byId('confirm-delete').addEventListener('click',()=>{
  }else{
   saved=saveShop({...shopState,orders:shopState.orders.filter(order=>order.id!==pendingDeletion.id)});
  }
- if(saved&&editSession?.id===pendingDeletion.id)endEdit();
+ if(saved&&editSession?.id===pendingDeletion.id){
+  endEdit();
+  renderOrder();
+ }
  if(saved)renderHistory();
  byId('history-status').textContent=saved?'예약 내역을 삭제했어요.':'이 브라우저에서 예약 내역을 삭제하지 못했어요.';
  pendingDeletion=null;
@@ -546,6 +715,38 @@ window.addEventListener('storage',event=>{
   renderHistory();
  }
 });
+
+window.addEventListener('plating-menu-change',()=>{
+ const hadCheckout = checkout.open;
+ if(hadCheckout)checkout.close();
+ const range = orderWindow();
+ const closedEdit = editSession&&(noLongerAvailable(editSession.items,range)||hasPartialDate(editSession.items));
+ if(closedEdit)endEdit();
+ const cart = cleanCart(shopState.cart,range);
+ const removed = cart.length<shopState.cart.length;
+ if(removed&&!saveShop({...shopState,cart}))shopState.cart=cart;
+ delete byId('order-catalog').dataset.menuIds;
+ renderOrder();
+ renderHistory();
+ if(hadCheckout||removed||closedEdit)byId('cart-error').textContent='식단이나 가격이 변경됐어요. 장바구니를 확인해 주세요.';
+});
+window.addEventListener('focus',refreshMenuPlan);
+
+function refreshReservationPeriod(){
+ const range = orderWindow();
+ if(range.firstDay===shownWindow.firstDay&&range.isOpen===shownWindow.isOpen)return;
+ shownWindow=range;
+ if(checkout.open)checkout.close();
+ if(mobileCart.open)mobileCart.close();
+ if(editSession)endEdit();
+ const cart = cleanCart(shopState.cart,range);
+ if(cart.length<shopState.cart.length)updateCart(cart,'접수가 끝난 날짜의 메뉴를 장바구니에서 뺐습니다.');
+ else renderOrder();
+ renderHistory();
+}
+
+window.addEventListener('focus',refreshReservationPeriod);
+window.setInterval(refreshReservationPeriod,60_000);
 
 renderOrder();
 renderHistory();
