@@ -110,8 +110,18 @@
 .order-plan-options label { display: flex; align-items: center; gap: .4rem; min-height: 42px; padding: .35rem .6rem; border: 1px solid var(--order-line); border-radius: 7px; background: #fff; cursor: pointer; }
 .order-plan-options label:has(input:checked) { border-color: var(--order-accent); font-weight: 650; }
 .order-plan-options input { margin: 0; accent-color: var(--order-accent); }
-#order-salad-schedule { margin: 0; font-weight: 650; }
+#order-plan-cadence { align-self: center; margin: 0; font-weight: 650; }
+.order-plan-offer { padding: .12rem .35rem; border-radius: 5px; color: #244c3a; background: #e0eddd; font-size: .73rem; font-weight: 700; white-space: nowrap; }
 .order-plan [role="status"] { flex-basis: 100%; margin: 0; }
+.order-plan [role="status"] > p { margin: 0; }
+.order-plan [role="status"]:focus-visible { outline: 2px solid var(--order-accent); outline-offset: 4px; border-radius: 4px; }
+.order-price-breakdown { display: grid; gap: .24rem; margin: .45rem 0 0; font-size: .85rem; font-variant-numeric: tabular-nums; }
+.order-plan .order-price-breakdown { max-width: 23rem; }
+.order-price-breakdown div { display: flex; justify-content: space-between; gap: .65rem; }
+.order-price-breakdown dd { margin: 0; white-space: nowrap; }
+.order-price-saving { color: #285b42; font-weight: 650; }
+.order-price-final { padding-top: .32rem; border-top: 1px solid var(--order-line,#dce3d6); font-weight: 750; }
+.history-actions .order-price-breakdown { font-size: .78rem; }
 .order-plan-deliveries { align-self: center; }
 .order-plan-deliveries summary { cursor: pointer; }
 .order-plan-deliveries p { margin: .3rem 0 0; }

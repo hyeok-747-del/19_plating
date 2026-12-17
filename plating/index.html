@@ -9,12 +9,12 @@
     />
     <title>PLATING · 매일의 건강을 플레이팅하다</title>
     <link rel="stylesheet" href="style.css?v=7" />
-    <link rel="stylesheet" href="order.css?v=19" />
+    <link rel="stylesheet" href="order.css?v=20" />
     <script defer src="products.js?v=10"></script>
     <script defer src="menu-data.js"></script>
     <script defer src="menu-store.js?v=2"></script>
     <script defer src="delivery-config.js"></script>
-    <script defer src="order.js?v=18"></script>
+    <script defer src="order.js?v=19"></script>
     <script defer src="views.js?v=10"></script>
   </head>
   <body>
@@ -176,7 +176,7 @@
                   <fieldset>
                     <legend class="sr-only">플랜 종류</legend>
                     <div class="order-plan-options">
-                      <label><input name="period" type="radio" value="regular" checked /> 4주 정기배송</label>
+                      <label><input name="period" type="radio" value="regular" checked /> 4주 정기배송 <span id="order-plan-offer" class="order-plan-offer">10~15% 할인</span></label>
                       <label><input name="period" type="radio" value="trial" /> 1주 체험</label>
                     </div>
                   </fieldset>
@@ -189,16 +189,22 @@
                       <option value="4">4주차 · 22~28일</option>
                     </select>
                   </label>
-                  <label id="order-side-schedule" class="order-plan-field">
-                    매주 받을 요일
-                    <select name="schedule">
-                      <option value="twice">주 2회 · 월·목</option>
-                      <option value="monday">주 1회 · 월요일</option>
-                      <option value="thursday">주 1회 · 목요일</option>
+                  <label id="order-side-frequency" class="order-plan-field">
+                    매주 받는 횟수
+                    <select name="frequency">
+                      <option value="once">주 1회 · 10% 할인</option>
+                      <option value="twice" selected>주 2회 · 15% 할인</option>
                     </select>
                   </label>
-                  <p id="order-salad-schedule" class="small" hidden>매주 월·수·금 배송</p>
-                  <p id="order-plan-summary" role="status" tabindex="-1"></p>
+                  <label id="order-side-weekday" class="order-plan-field" hidden>
+                    매주 받는 요일
+                    <select name="weekday">
+                      <option value="monday">월요일</option>
+                      <option value="thursday">목요일</option>
+                    </select>
+                  </label>
+                  <p id="order-plan-cadence" class="small" hidden></p>
+                  <div id="order-plan-summary" role="status" tabindex="-1"></div>
                   <details id="order-plan-deliveries" class="order-plan-deliveries" hidden>
                     <summary>배송 날짜 확인</summary>
                     <p id="order-plan-date-list"></p>
@@ -281,6 +287,7 @@
               </div>
               <div id="order-cart-items" class="order-cart-items"></div>
               <div class="cart-footer">
+                <div id="cart-discount-details"></div>
                 <div class="cart-total">
                   <span>예상 주문 금액</span
                   ><strong id="cart-total">0원</strong>
@@ -374,6 +381,7 @@
         </button>
       </div>
       <p id="checkout-order-summary"></p>
+      <div id="checkout-discount-details"></div>
       <p class="small muted">
         아래 배송 정보는 장바구니에 담은 모든 날짜에 적용됩니다.
       </p>
