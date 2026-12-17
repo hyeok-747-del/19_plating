@@ -8,31 +8,27 @@
       content="용계역 푸르지오 아츠베르 1·2단지에 아침 배송하는 플레팅 국·반찬과 샐러드 정기배송"
     />
     <title>PLATING · 매일의 건강을 플레이팅하다</title>
-    <link rel="stylesheet" href="style.css?v=7" />
-    <link rel="stylesheet" href="order.css?v=20" />
+    <link rel="stylesheet" href="style.css?v=8" />
+    <link rel="stylesheet" href="order.css?v=21" />
     <script defer src="products.js?v=10"></script>
     <script defer src="menu-data.js"></script>
     <script defer src="menu-store.js?v=2"></script>
     <script defer src="delivery-config.js"></script>
-    <script defer src="order.js?v=19"></script>
-    <script defer src="views.js?v=10"></script>
+    <script defer src="order.js?v=20"></script>
+    <script defer src="views.js?v=11"></script>
   </head>
   <body>
     <div class="announcement">
       푸르지오 아츠베르 1·2단지 입주민 전용 · 매월 15일 다음 달 예약 시작
     </div>
-    <header>
+    <header class="site-header">
       <a class="logo" href="index.html">PLATING<span>플레팅</span></a>
-      <nav aria-label="주 메뉴">
-        <a href="index.html?page=menu">월간 식단</a
-        ><a href="index.html?page=history"
-          >예약 내역 <span id="count">0</span></a
-        >
-        <a href="admin.html">관리자 페이지</a>
+      <nav class="site-nav" aria-label="주 메뉴">
+        <a href="index.html?page=menu">이번 달 식단표</a>
+        <a href="index.html?page=order">다음 달 식단표·예약</a>
+        <a href="index.html?page=history">예약 내역 <span id="count">0</span></a>
       </nav>
-      <a class="header-cta" href="index.html?page=order"
-        >다음 달 예약 ↗</a
-      >
+      <a class="site-admin-link" href="admin.html">관리자 페이지</a>
     </header>
     <main>
       <section class="hero" data-page="home">
@@ -134,7 +130,7 @@
             <h2 id="home-sides-title">국과 반찬을 한 상으로</h2>
             <p>국 1종, 메인반찬 2종, 밑반찬 2종으로 구성한 식단을 만나보세요.</p>
           </div>
-          <a class="secondary" href="index.html?page=menu">월간 식단 보기 ↗</a>
+          <a class="secondary" href="index.html?page=menu">이번 달 식단표 보기 ↗</a>
         </div>
         <div class="product-grid" id="home-side-products"></div>
         <p class="small muted">
@@ -150,11 +146,7 @@
       >
         <div class="order-intro">
           <p class="eyebrow">아츠베르 1·2단지 · 평일 오전 7시 전 배송</p>
-          <h1 id="order-title">월간 식단</h1>
-          <nav class="order-view-nav" aria-label="식단 월 선택">
-            <a href="index.html?page=menu" data-order-view="menu" aria-current="page">이번 달 식단</a>
-            <a href="index.html?page=order" data-order-view="order">다음 달 식단·예약</a>
-          </nav>
+          <h1 id="order-title">이번 달 식단표</h1>
         </div>
         <div class="order-layout">
           <div class="order-column">

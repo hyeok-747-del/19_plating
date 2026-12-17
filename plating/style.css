@@ -212,3 +212,42 @@
  .reservation-step .week-options .option-card > input { left: .45rem; }
  .shipment-menu .replacement-selects { grid-template-columns: minmax(0, 1fr); }
 }
+
+.site-header { gap: 1rem; }
+.site-header .site-nav { gap: clamp(.25rem, 1.5vw, 1.25rem); }
+.site-header .site-nav a {
+ align-content: center;
+ min-height: 44px;
+ padding: .4rem .6rem;
+ border-radius: 7px;
+ text-align: center;
+ line-height: 1.35;
+ word-break: keep-all;
+}
+.site-header .site-nav a:hover { background: #f0f2e9; color: var(--green); }
+.site-header .site-nav a[aria-current="page"] {
+ border-bottom: 0;
+ background: #e7efe2;
+ color: var(--green);
+ font-weight: 700;
+}
+.site-admin-link { font-size: .76rem; white-space: nowrap; }
+.site-admin-link:hover { text-decoration: underline; }
+@media (max-width: 700px) {
+ .site-header {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: .35rem .65rem;
+  height: auto;
+  padding-block: .85rem .3rem;
+ }
+ .site-header .site-nav {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-row: 2;
+  grid-template-columns: 1fr 1.25fr 1fr;
+  font-size: .75rem;
+ }
+ .site-header .site-nav a { padding-inline: .2rem; }
+ .site-admin-link { grid-column: 2; grid-row: 1; }
+}

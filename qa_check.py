@@ -23,7 +23,10 @@ document.addEventListener('DOMContentLoaded',()=>{
  const checks=[];
  const check=(name,ok)=>checks.push({name,ok:!!ok});
  const tab=category=>document.querySelector('[data-order-category="'+category+'"]').click();
- const menuView=page=>document.querySelector('[data-order-view="'+page+'"]').click();
+ const menuLink=page=>document.querySelector('.site-nav a[href="index.html?page='+page+'"]');
+ const menuView=page=>menuLink(page).click();
+ const activeMenu=page=>document.querySelectorAll('.site-nav [aria-current="page"]').length===1&&
+  menuLink(page).getAttribute('aria-current')==='page';
  const boardDay=date=>document.querySelector('[data-calendar-date="'+date+'"]');
  const portion=(date,id)=>document.querySelector('[data-portion="'+cartKey(date,id)+'"]');
  const time=value=>new RealDate(value);
@@ -62,12 +65,14 @@ document.addEventListener('DOMContentLoaded',()=>{
    byId('order-calendar-board').hidden&&byId('order-plan').hidden&&cartDock.hidden);
   menuView('menu');
   check('이번 달 식단은 관리자 달력과 같은 날짜를 조회',
+   activeMenu('menu')&&byId('order-title').textContent==='이번 달 식단표'&&
    byId('order-month-title').textContent==='2032년 1월'&&boardDay('2032-01-05').querySelector('.calendar-item')&&
-   !boardDay('2032-01-05').querySelector('button')&&cartDock.hidden&&byId('order-reservation-window').hidden);
+   !boardDay('2032-01-05').querySelector('button')&&byId('order-plan').hidden&&cartDock.hidden&&byId('order-reservation-window').hidden);
   menuView('order');
   testTime='2032-01-15T00:00:00+09:00';
   refreshReservationPeriod();
   check('15일 자정부터 다음 달 식단과 예약 플랜 공개',
+   activeMenu('order')&&byId('order-title').textContent==='다음 달 식단표·예약'&&
    orderWindow().firstDay==='2032-02-01'&&orderWindow().lastDay==='2032-02-29'&&
    byId('order-reservation-window').textContent.includes('1월 31일')&&!byId('order-plan').hidden&&!cartDock.hidden);
   const cells=[...orderDays.querySelectorAll('[data-calendar-date]')];

@@ -489,10 +489,6 @@ function showMenuView(page){
   if(checkout.open)checkout.close();
  }
  if(page!=='menu'&&page!=='order')return;
- document.querySelectorAll('[data-order-view]').forEach(link=>{
-  if(link.dataset.orderView===page)link.setAttribute('aria-current','page');
-  else link.removeAttribute('aria-current');
- });
  renderOrder();
 }
 

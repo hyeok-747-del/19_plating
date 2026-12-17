@@ -12,19 +12,6 @@
 .order-intro { margin-bottom: 25px; }
 .order-intro .eyebrow { margin: 0 0 .4rem; }
 .order-intro h1 { margin: 0 0 .55rem; font-size: clamp(1.9rem,4.4vw,3.5rem); line-height: 1.22; }
-.order-view-nav {
- display: grid;
- grid-template-columns: repeat(2,minmax(0,1fr));
- gap: .25rem;
- max-width: 25rem;
- margin-top: .9rem;
- padding: .25rem;
- border-radius: 11px;
- background: var(--order-pale);
-}
-.order-view-nav a { border-radius: 8px; padding: .62rem .35rem; text-align: center; font-weight: 650; color: var(--order-ink); }
-.order-view-nav a[aria-current="page"] { background: var(--order-accent); color: white; }
-.order-view-nav a:focus-visible { outline: 2px solid var(--order-accent); outline-offset: 2px; }
 .order-page [hidden] { display: none; }
 .order-layout {
  display: grid;
