@@ -9,13 +9,14 @@
     />
     <title>PLATING · 매일의 건강을 플레이팅하다</title>
     <link rel="stylesheet" href="style.css?v=8" />
-    <link rel="stylesheet" href="order.css?v=21" />
+    <link rel="stylesheet" href="order.css?v=22" />
     <script defer src="products.js?v=10"></script>
     <script defer src="menu-data.js"></script>
     <script defer src="menu-store.js?v=2"></script>
-    <script defer src="delivery-config.js"></script>
-    <script defer src="order.js?v=21"></script>
-    <script defer src="views.js?v=11"></script>
+    <script defer src="delivery-config.js?v=2"></script>
+    <script defer src="profile.js"></script>
+    <script defer src="order.js?v=22"></script>
+    <script defer src="views.js?v=12"></script>
   </head>
   <body>
     <div class="announcement">
@@ -26,7 +27,7 @@
       <nav class="site-nav" aria-label="주 메뉴">
         <a href="index.html?page=menu">이번 달 식단표</a>
         <a href="index.html?page=order">다음 달 식단표·예약</a>
-        <a href="index.html?page=history">예약 내역 <span id="count">0</span></a>
+        <a href="index.html?page=mypage">마이페이지</a>
       </nav>
       <a class="site-admin-link" href="admin.html">관리자 페이지</a>
     </header>
@@ -305,18 +306,59 @@
         <p id="cart-status" class="sr-only" role="status"></p>
         <p id="cart-error" class="form-error" role="alert"></p>
       </section>
-      <section class="section" id="history" data-page="history" hidden>
-        <div class="section-heading">
-          <div>
-            <p class="eyebrow">함께 만드는 꾸준한 일상</p>
-            <h2>나의 예약 내역</h2>
+      <section class="mypage" id="mypage" data-page="mypage" aria-labelledby="mypage-title" hidden>
+        <h1 id="mypage-title">마이페이지</h1>
+        <nav class="mypage-nav" aria-label="마이페이지 메뉴">
+          <a href="index.html?page=mypage">내 정보</a>
+          <a href="index.html?page=history">예약 내역 <span id="count">0</span></a>
+        </nav>
+        <section class="profile-card" data-account-view="mypage" aria-labelledby="profile-title" hidden>
+          <div class="profile-heading">
+            <h2 id="profile-title">간편 가입</h2>
+            <button class="secondary" type="button" id="edit-profile" hidden>내 정보 수정</button>
           </div>
-          <span class="small muted"
-            >현재 브라우저에 저장된 내역만 표시됩니다.</span
-          >
-        </div>
-        <p id="history-status" class="history-status" role="status"></p>
-        <div id="subscriptions"></div>
+          <p class="profile-note">가입 정보는 이 브라우저에 저장되며 다음 예약에 자동으로 입력됩니다.</p>
+          <form id="profile-form" method="post" hidden>
+            <div class="form-grid profile-fields">
+              <label>이름<input name="customer" required maxlength="40" autocomplete="name" /></label>
+              <label>휴대전화 번호<input name="phone" type="tel" required pattern="01[016789]-?[0-9]{3,4}-?[0-9]{4}" maxlength="13" placeholder="010-1234-5678" autocomplete="tel-national" /></label>
+            </div>
+            <fieldset class="profile-address-fields">
+              <legend>배송 주소</legend>
+              <label>단지<select name="complex" required><option value="">단지를 선택해 주세요</option></select></label>
+              <div class="form-grid profile-fields">
+                <label>아파트 동<input name="building" inputmode="numeric" required pattern="[0-9]{1,4}" maxlength="4" placeholder="예: 101" /></label>
+                <label>호수<input name="unit" inputmode="numeric" required pattern="[0-9]{1,5}" maxlength="5" placeholder="예: 1203" /></label>
+              </div>
+            </fieldset>
+            <label class="consent" id="profile-consent">
+              <input name="consent" type="checkbox" required />
+              이름, 휴대전화 번호, 배송 주소를 이 브라우저에 저장하는 데 동의합니다.
+            </label>
+            <div class="profile-actions">
+              <button class="button" type="submit" id="save-profile">가입하기</button>
+              <button class="secondary" type="button" id="cancel-profile-edit" hidden>취소</button>
+            </div>
+          </form>
+          <div id="profile-summary" hidden>
+            <dl class="profile-details">
+              <div><dt>이름</dt><dd id="profile-name"></dd></div>
+              <div><dt>휴대전화 번호</dt><dd id="profile-phone"></dd></div>
+              <div><dt>배송 주소</dt><dd id="profile-address"></dd></div>
+            </dl>
+            <button class="text-button danger" type="button" id="remove-profile">가입 정보 삭제</button>
+          </div>
+          <p id="profile-error" class="form-error" role="alert"></p>
+          <p id="profile-status" class="history-status" role="status"></p>
+        </section>
+        <section id="history" data-account-view="history" aria-labelledby="history-title" hidden>
+          <div class="mypage-history-heading">
+            <h2 id="history-title">나의 예약 내역</h2>
+            <p class="small muted">이 브라우저에 저장된 예약 내역입니다.</p>
+          </div>
+          <p id="history-status" class="history-status" role="status"></p>
+          <div id="subscriptions"></div>
+        </section>
       </section>
       <section class="reviews-section" data-page="home" aria-label="이용후기">
         <div class="section-heading">
@@ -351,6 +393,14 @@
         ><button id="confirm-delete" class="button">취소 및 삭제</button>
       </div>
     </dialog>
+    <dialog id="remove-profile-dialog" class="order-dialog" aria-labelledby="remove-profile-title">
+      <h2 id="remove-profile-title">가입 정보를 삭제할까요?</h2>
+      <p>이 브라우저에 저장한 이름, 휴대전화 번호, 배송 주소를 삭제합니다.</p>
+      <form class="profile-actions" method="dialog">
+        <button class="secondary" value="cancel" autofocus>취소</button>
+        <button class="button" value="delete">가입 정보 삭제</button>
+      </form>
+    </dialog>
     <dialog
       class="order-dialog"
       id="mobile-cart-dialog"
@@ -377,7 +427,7 @@
       <p class="small muted">
         아래 배송 정보는 장바구니에 담은 모든 날짜에 적용됩니다.
       </p>
-      <form id="checkout-form">
+      <form id="checkout-form" method="post">
         <div class="form-grid">
           <label
             >이름<input

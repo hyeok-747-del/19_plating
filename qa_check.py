@@ -19,7 +19,7 @@ def run(source,probe,query=''):
         assert all(x.get('ok') is True for x in checks),'기능 검사 실패'
     finally:temp.unlink(missing_ok=True)
 probe=r'''
-document.addEventListener('DOMContentLoaded',()=>{
+document.addEventListener('DOMContentLoaded',async()=>{
  const checks=[];
  const check=(name,ok)=>checks.push({name,ok:!!ok});
  const tab=category=>document.querySelector('[data-order-category="'+category+'"]').click();
@@ -270,6 +270,61 @@ document.addEventListener('DOMContentLoaded',()=>{
   const preDiscountOrder={...discounted,plans:discounted.plans.map(({discountRate,...plan})=>plan)};
   const storedPlans=savedPlansForEdit(preDiscountOrder,orderWindow());
   check('할인 정책 이전 예약의 기존 금액은 유지',storedPlans.length===2&&storedPlans.every(plan=>plan.discountRate===0));
+
+  menuView('mypage');
+  const profileContact={customer:'가입 테스트 <고객>',phone:'010-2345-6789',complex:'artverus-1',building:'110',unit:'1002'};
+  fillDeliveryContact(profileForm,profileContact);
+  profileForm.requestSubmit();
+  check('마이페이지에서 저장 동의가 있어야 간편 가입',
+   activeMenu('mypage')&&!profileForm.hidden&&byId('history').hidden&&loadMemberProfile()===null);
+  profileForm.elements.consent.checked=true;
+  profileForm.requestSubmit();
+  check('가입 정보 저장 후 입력한 정보를 표시',
+   loadMemberProfile().customer===profileContact.customer&&profileForm.hidden&&
+   byId('profile-name').textContent===profileContact.customer&&byId('profile-address').textContent.includes('110동 1002호'));
+
+  document.querySelector('.mypage-nav a[href="index.html?page=history"]').click();
+  check('마이페이지에서 가입 전 예약의 상세 내역도 확인',
+   menuLink('mypage').getAttribute('aria-current')==='page'&&!byId('history').hidden&&
+   byId('subscriptions').textContent.includes(money(discounted.total)));
+  document.querySelector('[data-edit-order="'+discounted.id+'"]').click();
+  byId('open-checkout').click();
+  check('예약을 수정할 때는 해당 예약의 배송 정보 사용',checkout.open&&checkoutForm.elements.customer.value===discounted.customer);
+  byId('close-checkout').click();
+  byId('cancel-order-edit').click();
+
+  menuView('order');
+  tab('side');
+  choose('trial',1);
+  add();
+  byId('open-checkout').click();
+  check('새 예약에 가입 정보 자동 입력',checkout.open&&
+   DELIVERY_CONTACT_FIELDS.every(name=>checkoutForm.elements[name].value===profileContact[name]));
+  byId('close-checkout').click();
+  menuView('mypage');
+  byId('edit-profile').click();
+  profileForm.elements.unit.value='1502';
+  byId('cancel-profile-edit').click();
+  check('내 정보 수정 취소는 저장한 주소 보존',loadMemberProfile().unit==='1002'&&profileForm.hidden);
+  byId('edit-profile').click();
+  profileForm.elements.unit.value='1502';
+  profileForm.requestSubmit();
+  menuView('order');
+  byId('open-checkout').click();
+  check('저장한 새 주소로 자동 입력 갱신',loadMemberProfile().unit==='1502'&&checkoutForm.elements.unit.value==='1502'&&
+   loadShop().orders.find(order=>order.id===discounted.id).unit===discounted.unit);
+  checkoutForm.elements.consent.checked=true;
+  checkoutForm.requestSubmit();
+  check('새 예약에 수정한 배송 정보 저장',loadShop().orders[0].unit==='1502'&&
+   loadShop().orders[0].customer===profileContact.customer&&!byId('history').hidden);
+
+  menuView('mypage');
+  byId('remove-profile').click();
+  const profileRemoved=new Promise(resolve=>profileDeleteDialog.addEventListener('close',resolve,{once:true}));
+  profileDeleteDialog.querySelector('[value="delete"]').click();
+  await profileRemoved;
+  check('가입 정보를 지운 후에도 브라우저의 예약 내역 열람 가능',
+   loadMemberProfile()===null&&!profileForm.hidden&&loadShop().orders.some(order=>order.id===discounted.id));
 
   const feb=orderWindow(time('2028-01-15T00:00:00+09:00'));
   const febPlan=planDates(feb,'side',{period:'regular',week:1,schedule:'twice'});

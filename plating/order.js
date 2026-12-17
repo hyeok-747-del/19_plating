@@ -22,20 +22,19 @@ const mobileCart = byId('mobile-cart-dialog');
 const cartPanel = byId('order-cart');
 const cartDock = byId('order-cart-dock');
 const mobileLayout = matchMedia('(max-width: 1080px)');
-const deliveryFieldNames = ['customer','phone','complex','building','unit','deliveryNotes'];
+const deliveryFieldNames = [...DELIVERY_CONTACT_FIELDS,'deliveryNotes'];
 let orderCategory = 'side';
 let shownWindow = orderWindow();
 let bookingView = false;
 let checkedAllergens = [];
 let editSession = null;
+let checkoutProfile = null;
 let pendingDeletion = null;
 let shopState = loadShop();
 let legacyOrders = loadLegacyOrders();
 let planChoices = choicesForCart(shopState.cart,orderWindow());
 
-for(const option of DELIVERY_COMPLEXES){
- checkoutForm.elements.complex.add(new Option(option.name,option.id));
-}
+addDeliveryOptions(checkoutForm.elements.complex);
 byId('order-allergen-options').innerHTML = ALLERGENS.map(name =>
  `<label><input type="checkbox" value="${name}">${name}</label>`
 ).join('');
@@ -572,6 +571,15 @@ function closedReservationMessage(range){
  return `다음 달 식단 예약은 ${formatDay(range.opensOn)}부터예요.`;
 }
 
+function prefillCheckoutContact(){
+ if(editSession)return;
+ const isBlank = DELIVERY_CONTACT_FIELDS.every(name=>!checkoutForm.elements[name].value.trim());
+ const isAutofilled = checkoutProfile&&DELIVERY_CONTACT_FIELDS.every(name=>checkoutForm.elements[name].value===checkoutProfile[name]);
+ if(!isBlank&&!isAutofilled)return;
+ checkoutProfile=loadMemberProfile();
+ fillDeliveryContact(checkoutForm,checkoutProfile);
+}
+
 function openCheckout(){
  refreshMenuPlan();
  const items = activeCart();
@@ -593,18 +601,11 @@ function openCheckout(){
  byId('checkout-error').textContent='';
  byId('checkout-order-summary').textContent=`${monthLabel.format(monthOf(range.firstDay))} 배송 ${deliveryCount(items)}일 · 메뉴 ${items.length}개`;
  byId('checkout-discount-details').innerHTML=pricingBreakdown(pricing,true);
+ prefillCheckoutContact();
  checkout.showModal();
 }
 byId('open-checkout').addEventListener('click',openCheckout);
 byId('close-checkout').addEventListener('click',()=>checkout.close());
-
-function deliveryDetails(){
- const details = Object.fromEntries(deliveryFieldNames.map(name=>[name,checkoutForm.elements[name].value.trim()]));
- const complex = DELIVERY_COMPLEXES.find(option=>option.id===details.complex);
- if(!complex||!details.customer||!/^01[016789]-?[0-9]{3,4}-?[0-9]{4}$/.test(details.phone)||
-    !/^\d{1,4}$/.test(details.building)||!/^\d{1,5}$/.test(details.unit))return null;
- return {...details,complexName:complex.name};
-}
 
 checkoutForm.addEventListener('submit',event=>{
  event.preventDefault();
@@ -622,7 +623,7 @@ checkoutForm.addEventListener('submit',event=>{
   error.textContent='배송 식단이나 일정이 변경됐어요. 플랜을 다시 선택해 주세요.';
   return;
  }
- const delivery = deliveryDetails();
+ const delivery = readDeliveryContact(checkoutForm);
  if(!delivery||!checkoutForm.elements.consent.checked){
   error.textContent='배송 정보와 내역 저장 동의를 확인해 주세요.';
   return;
@@ -636,6 +637,7 @@ checkoutForm.addEventListener('submit',event=>{
  const pricing = cartPricing(items,range);
  const order = {
   ...delivery,
+  deliveryNotes:checkoutForm.elements.deliveryNotes.value.trim(),
   id:previous?.id||crypto.randomUUID(),
   createdAt:previous?.createdAt||timestamp,
   updatedAt:timestamp,
@@ -651,7 +653,11 @@ checkoutForm.addEventListener('submit',event=>{
   return;
  }
  checkout.close();
- if(editSession)endEdit();else checkoutForm.reset();
+ if(editSession)endEdit();
+ else{
+  checkoutForm.reset();
+  checkoutProfile=null;
+ }
  renderOrder();
  renderHistory();
  byId('history-status').textContent=previous?'예약을 수정했습니다.':'예약 내역을 이 브라우저에 저장했습니다.';

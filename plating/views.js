@@ -1,5 +1,5 @@
 /* 이번 달 식단과 다음 달 예약은 같은 달력 화면을 사용합니다. */
-const PAGE_TITLES={home:'매일의 건강을 플레이팅하다',menu:'이번 달 식단표',order:'다음 달 식단표·예약',history:'예약 내역'};
+const PAGE_TITLES={home:'매일의 건강을 플레이팅하다',menu:'이번 달 식단표',order:'다음 달 식단표·예약',mypage:'마이페이지',history:'예약 내역'};
 function navigateTo(page,push=true){
  if(page==='subscribe')page='order';
  if(!Object.hasOwn(PAGE_TITLES,page))page='home';
@@ -9,13 +9,16 @@ function navigateTo(page,push=true){
   url.hash='';
   history.pushState({page},'',url);
  }
- const sectionPage=page==='menu'?'order':page;
+ const accountPage=page==='mypage'||page==='history';
+ const sectionPage=accountPage?'mypage':page==='menu'?'order':page;
  document.querySelectorAll('[data-page]').forEach(section=>section.hidden=section.dataset.page!==sectionPage);
- document.querySelectorAll('header nav a').forEach(link=>{
+ document.querySelectorAll('[data-account-view]').forEach(section=>section.hidden=section.dataset.accountView!==page);
+ document.querySelectorAll('.site-nav a, .mypage-nav a').forEach(link=>{
   const target=new URL(link.href).searchParams.get('page');
-  if(target===page)link.setAttribute('aria-current','page');
+  if(target===page||(accountPage&&target==='mypage'&&link.closest('.site-nav')))link.setAttribute('aria-current','page');
   else link.removeAttribute('aria-current');
  });
+ if(profileDeleteDialog.open&&page!=='mypage')profileDeleteDialog.close('cancel');
  if(sectionPage==='order')document.getElementById('order-title').textContent=PAGE_TITLES[page];
  document.title=PAGE_TITLES[page]+' · PLATING';
  document.body.dataset.currentPage=page;
