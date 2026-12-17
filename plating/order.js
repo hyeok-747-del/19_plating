@@ -3,6 +3,7 @@ const ORDER_STORAGE_KEY = 'plating.orders.v1';
 const LEGACY_STORAGE_KEY = 'plating.subscriptions.v1';
 const ORDER_CATEGORIES = MENU_CATEGORIES;
 const RESERVATION_START_DAY = 15;
+const SIDE_SCHEDULES = {twice:DELIVERY_WEEKDAYS.side,monday:[1],thursday:[4]};
 const shopProducts = menuProducts;
 const shopDate = new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Seoul',year:'numeric',month:'2-digit',day:'2-digit'});
 const dateLabel = new Intl.DateTimeFormat('ko-KR',{timeZone:'UTC',month:'long',day:'numeric',weekday:'short'});
@@ -10,7 +11,6 @@ const monthLabel = new Intl.DateTimeFormat('ko-KR',{timeZone:'UTC',year:'numeric
 const byId = id => document.getElementById(id);
 const orderDays = byId('order-days');
 const planForm = byId('order-plan-form');
-const planWeek = planForm.elements.week;
 const planSummary = byId('order-plan-summary');
 const cartItems = byId('order-cart-items');
 const checkout = byId('checkout-dialog');
@@ -28,6 +28,7 @@ let editSession = null;
 let pendingDeletion = null;
 let shopState = loadShop();
 let legacyOrders = loadLegacyOrders();
+let planChoices = choicesForCart(shopState.cart,orderWindow());
 
 for(const option of DELIVERY_COMPLEXES){
  checkoutForm.elements.complex.add(new Option(option.name,option.id));
@@ -82,7 +83,7 @@ function activeCart(){
 function cleanCart(items,range=orderWindow()){
  const valid = new Map();
  for(const item of items){
-  if(!item||!isInDeliveryMonth(item.date,range)||!isDeliveryDate(item.date))continue;
+  if(!item||!isInDeliveryMonth(item.date,range))continue;
   const product = shopProducts.get(item.id);
   if(!product||!ORDER_CATEGORIES.includes(product.category)||!menuForDate(item.date,product.category).includes(item.id))continue;
   valid.set(cartKey(item.date,item.id),{id:item.id,date:item.date,portion:item.portion===1.5?1.5:1});
@@ -153,66 +154,86 @@ function deliveryCount(items){
  return new Set(items.map(item=>item.date)).size;
 }
 
-function missingMenuItems(items,dates){
- const keys = new Set(items.map(item=>cartKey(item.date,item.id)));
- return dates.flatMap(date=>menuForDate(date,orderCategory)
-  .filter(id=>!keys.has(cartKey(date,id)))
-  .map(id=>({id,date,portion:1})));
+function categoryItems(items,category){
+ return items.filter(item=>shopProducts.get(item.id)?.category===category);
 }
 
-function planWeekdays(){
- return Array.from(planForm.querySelectorAll('[name="weekday"]:checked'),input=>Number(input.value)-1);
+function planWeekdays(category,schedule){
+ return category==='side'?SIDE_SCHEDULES[schedule]??SIDE_SCHEDULES.twice:DELIVERY_WEEKDAYS.salad;
 }
 
-function twoWeekDates(week,weekdays,range){
- if(!week)return [];
- const dates = [...weekdays,...weekdays.map(weekday=>weekday+7)].map(offset=>shiftDate(week,offset));
- if(!dates.every(date=>isInDeliveryMonth(date,range)&&isDeliveryDate(date)))return [];
- return dates.filter(date=>menuForDate(date,orderCategory).length);
+function planDates(range,category,{period,week,schedule}){
+ const trial = period==='trial';
+ if(trial&&(!Number.isInteger(week)||week<1||week>PLAN_WEEK_COUNT))return [];
+ const offset = trial?(week-1)*7:0;
+ const weekdays = planWeekdays(category,schedule);
+ return Array.from({length:trial?7:PLAN_DAY_COUNT},(_,index)=>shiftDate(range.firstDay,offset+index))
+  .filter(date=>weekdays.includes(new Date(date+'T00:00:00Z').getUTCDay()));
 }
 
-function planDates(weekdays,range){
- if(!canChangeReservation(range)||!weekdays.length)return [];
- if(planForm.elements.period.value==='two-weeks')return twoWeekDates(planWeek.value,weekdays,range);
- const dates = [];
- for(let date=range.firstDay;date<=range.lastDay;date=shiftDate(date,1)){
-  const weekday = (new Date(date+'T00:00:00Z').getUTCDay()+6)%7;
-  if(weekdays.includes(weekday)&&menuForDate(date,orderCategory).length)dates.push(date);
- }
- return dates;
+function cartPlan(items,category,range){
+ const dates = [...new Set(categoryItems(items,category).map(item=>item.date))].sort();
+ if(!dates.length)return null;
+ const weeks = new Set(dates.map(date=>Math.ceil(Number(date.slice(8))/7)));
+ const weekdays = new Set(dates.map(date=>new Date(date+'T00:00:00Z').getUTCDay()));
+ const schedule = category==='side'&&weekdays.size===1?(weekdays.has(1)?'monday':'thursday'):'twice';
+ const choice = {period:weeks.size===1?'trial':'regular',week:Math.min(...weeks),schedule};
+ const expected = planDates(range,category,choice);
+ return expected.length===dates.length&&expected.every((date,index)=>date===dates[index])?{category,...choice,dates}:null;
 }
 
-function renderPlan(range){
- const weekdays = planWeekdays();
- const twoWeeks = planForm.elements.period.value==='two-weeks';
- byId('order-plan-start').hidden = !twoWeeks;
- if(twoWeeks){
-  const previous = planWeek.value;
-  const options = [];
-  const firstWeekday = (new Date(range.firstDay+'T00:00:00Z').getUTCDay()+6)%7;
-  for(let week=shiftDate(range.firstDay,-firstWeekday);week<=range.lastDay;week=shiftDate(week,7)){
-   const dates = twoWeekDates(week,weekdays,range);
-   if(dates.length)options.push(new Option(`${formatDay(dates[0])} 첫 배송`,week));
-  }
-  planWeek.replaceChildren(...(options.length?options:[new Option('선택 가능한 시작 주 없음','')]));
-  planWeek.disabled = !options.length;
-  if(options.some(option=>option.value===previous))planWeek.value=previous;
- }
+function choicesForCart(items,range){
+ return Object.fromEntries(ORDER_CATEGORIES.map(category=>[
+  category,cartPlan(items,category,range)??{period:'regular',week:1,schedule:'twice'}
+ ]));
+}
 
- const dates = planDates(weekdays,range);
- const added = missingMenuItems(activeCart(),dates);
- const category = SUBSCRIPTION_NAMES[orderCategory];
- if(!weekdays.length)planSummary.textContent = '매주 받을 요일을 선택해 주세요.';
- else if(!dates.length)planSummary.textContent = '받을 수 있는 날짜가 없어요. 요일이나 기간을 바꿔 보세요.';
- else if(!added.length)planSummary.textContent = `${category} ${dates.length}일치가 이미 담겨 있어요.`;
- else planSummary.textContent = `${category} 배송 ${dates.length}회 · 예상 추가 금액 ${money(cartAmount(added))}`;
- byId('add-order-plan').disabled = !added.length;
+function planLabel({period,week}){
+ return period==='trial'?`1주 체험 · ${week}주차`:'4주 정기배송';
+}
+
+function planPreview(range){
+ const dates = planDates(range,orderCategory,planChoices[orderCategory]);
+ const current = new Map(categoryItems(activeCart(),orderCategory).map(item=>[cartKey(item.date,item.id),item]));
+ const missing = [];
+ const items = dates.flatMap(date=>{
+  const menu = menuForDate(date,orderCategory);
+  if(!menu.length)missing.push(date);
+  return menu.map(id=>current.get(cartKey(date,id))??{id,date,portion:1});
+ });
+ const unchanged = items.length===current.size&&items.every(item=>current.has(cartKey(item.date,item.id)));
+ return {dates,items,missing,unchanged,replacing:current.size>0};
+}
+
+function renderPlan(preview){
+ const {period,week,schedule} = planChoices[orderCategory];
+ planForm.elements.period.value=period;
+ planForm.elements.week.value=String(week);
+ planForm.elements.schedule.value=schedule;
+ byId('order-plan-start').hidden=period!=='trial';
+ byId('order-side-schedule').hidden=orderCategory!=='side';
+ byId('order-salad-schedule').hidden=orderCategory!=='salad';
+ byId('order-plan-deliveries').hidden=!preview.dates.length;
+ byId('order-plan-date-list').textContent=preview.dates.map(date=>
+  `${formatDay(date)}${preview.missing.includes(date)?' 식단 준비 중':''}`).join(' · ');
+
+ const total = `${SUBSCRIPTION_NAMES[orderCategory]} 배송 ${preview.dates.length}회 · ${money(cartAmount(preview.items))}`;
+ if(preview.missing.length)planSummary.textContent=`배송 ${preview.dates.length}회 중 ${preview.missing.length}회 식단이 준비 중이에요.`;
+ else planSummary.textContent=preview.unchanged?`${total} · 담김`:total;
+ const button = byId('add-order-plan');
+ button.textContent=preview.replacing?'플랜 변경':'플랜 담기';
+ button.disabled=!preview.items.length||preview.missing.length>0||preview.unchanged;
 }
 
 function hasPartialDate(items){
  const keys = new Set(items.map(item=>cartKey(item.date,item.id)));
  return items.some(({date,id})=>menuForDate(date,shopProducts.get(id).category)
   .some(menuId=>!keys.has(cartKey(date,menuId))));
+}
+
+function hasIncompletePlan(items,range){
+ return hasPartialDate(items)||ORDER_CATEGORIES.some(category=>
+  categoryItems(items,category).length&&!cartPlan(items,category,range));
 }
 
 function allergensFor(id){
@@ -230,7 +251,7 @@ function renderCatalog(ids){
  }).join('');
 }
 
-function renderCalendar(focusKey,range=orderWindow()){
+function renderCalendar(range=orderWindow()){
  const displayedMonth = monthOf(bookingView?range.firstDay:range.today);
  const published = !bookingView||range.isOpen;
  const canBook = canChangeReservation(range);
@@ -238,8 +259,7 @@ function renderCalendar(focusKey,range=orderWindow()){
  byId('order-categories').hidden = !published;
  byId('order-calendar-board').hidden = !published;
  byId('order-catalog-details').hidden = true;
- byId('order-plan').hidden = true;
- byId('jump-order-dates').hidden = true;
+ byId('order-plan').hidden = !canBook;
  cartDock.hidden = !canBook;
  byId('open-mobile-cart').hidden = !canBook;
  byId('cart-error').hidden = !canBook;
@@ -248,7 +268,7 @@ function renderCalendar(focusKey,range=orderWindow()){
  const notice = byId('order-reservation-window');
  notice.hidden = !bookingView;
  if(bookingView)notice.textContent = range.isOpen
-  ? `${formatDay(range.closesOn)}까지 예약받아요. 배송받을 날짜를 골라 주세요.`
+  ? `${formatDay(range.closesOn)}까지 예약받아요. 원하는 배송 플랜을 골라 주세요.`
   : `${formatDay(range.opensOn)}부터 식단을 보고 예약할 수 있어요.`;
  if(!published){
   orderDays.replaceChildren();
@@ -257,14 +277,17 @@ function renderCalendar(focusKey,range=orderWindow()){
 
  const year = displayedMonth.getUTCFullYear();
  const month = displayedMonth.getUTCMonth();
- const selected = new Set(canBook?activeCart().map(item=>cartKey(item.date,item.id)):[]);
+ const selected = new Set(canBook?categoryItems(activeCart(),orderCategory).map(item=>item.date):[]);
+ const preview = canBook?planPreview(range):null;
+ const planned = new Set(preview?.dates);
  const leadingDays = (displayedMonth.getUTCDay()+6)%7;
  const markup = ['<span class="order-day-gap" aria-hidden="true"></span>'.repeat(leadingDays)];
  const length = new Date(Date.UTC(year,month+1,0)).getUTCDate();
  const monthMenus = new Set();
 
  const samplePrices = menuPlan.months[isoDate(displayedMonth).slice(0,7)]?'':' · 예시 가격';
- byId('order-calendar-hint').textContent = `월~금 배송${samplePrices}`;
+ const daysLabel = DELIVERY_WEEKDAYS[orderCategory].map(day=>DELIVERY_DAY_NAMES[day]).join('·');
+ byId('order-calendar-hint').textContent = `${daysLabel} 배송${samplePrices}`;
  document.querySelectorAll('[data-order-category]').forEach(button=>{
   button.setAttribute('aria-pressed',String(button.dataset.orderCategory===orderCategory));
  });
@@ -272,25 +295,20 @@ function renderCalendar(focusKey,range=orderWindow()){
  for(let day=1;day<=length;day++){
   const dayDate = new Date(Date.UTC(year,month,day));
   const date = isoDate(dayDate);
-  const ships = SHIPPING_DAYS.includes(dayDate.getUTCDay());
+  const ships = isDeliveryDate(date,orderCategory);
   const menu = menuForDate(date,orderCategory);
   if(canBook)for(const id of menu)monthMenus.add(id);
-  const available = canBook&&menu.length>0;
-  const count = menu.filter(id=>selected.has(cartKey(date,id))).length;
-  const full = menu.length>0&&count===menu.length;
+  const saved = selected.has(date);
+  const previewDay = planned.has(date);
   const price = cartAmount(menu.map(id=>({id,portion:1})));
   let status = '';
   if(!ships)status='배송 없음';
   else if(!menu.length)status='식단 편성 전';
-  else if(full)status='✓ 담김';
-  else if(count)status='일부 담김';
-  else if(available)status='담기';
-  const dateAction = full?'전체 빼기':count?'나머지 메뉴 담기':`${money(price)} 구성 담기`;
-  const dateControl = available?`<button type="button" class="order-day-content order-day-button" data-day-toggle="${date}" aria-pressed="${full}"
-     aria-label="${formatDay(date)} ${SUBSCRIPTION_NAMES[orderCategory]} ${dateAction}" aria-describedby="day-menu-${date}">`:
-   '<div class="order-day-content">';
-  markup.push(`<article class="order-day ${menu.length?'':'order-day-closed'} ${count?'order-day-selected':''}" data-calendar-date="${date}">
-   ${dateControl}
+  else if(saved)status='✓ 담김';
+  else if(previewDay)status='플랜 배송일';
+  const state = saved?'order-day-selected':previewDay?'order-day-preview':'';
+  markup.push(`<article class="order-day ${menu.length?'':'order-day-closed'} ${state}" data-calendar-date="${date}">
+   <div class="order-day-content">
     <span class="order-day-heading"><time datetime="${date}"><strong>${day}</strong><span>${formatDay(date)}</span></time><span class="order-day-state">${status}</span></span>
    <span class="order-day-menu" id="day-menu-${date}">${menu.map(id=>{
     const product = shopProducts.get(id);
@@ -298,22 +316,17 @@ function renderCalendar(focusKey,range=orderWindow()){
      return `<span class="calendar-item"><span class="calendar-item-text"><strong>${escapeHTML(product.name)}</strong><small>${money(product.price)}${allergens.length?` <span class="order-allergy" title="${allergens.join(', ')}">⚠</span>`:''}</small></span></span>`;
    }).join('')}</span>
    ${menu.length?`<span class="order-day-price">${menu.length}종 ${money(price)}</span>`:''}
-   ${available?'</button>':'</div>'}
+   </div>
   </article>`);
  }
 
  orderDays.innerHTML = markup.join('');
- const hasOrderableDays = Boolean(orderDays.querySelector('[data-day-toggle]'));
- byId('jump-order-dates').hidden = !hasOrderableDays;
- byId('order-plan').hidden = !hasOrderableDays;
- if(hasOrderableDays){
-  byId('order-catalog-details').hidden = false;
-  renderCatalog(monthMenus);
-  renderPlan(range);
- }
- if(focusKey?.where==='calendar'){
-  const target = orderDays.querySelector(`[data-day-toggle="${focusKey.date}"]`);
-  target?.focus({preventScroll:true});
+ if(preview){
+  if(monthMenus.size){
+   byId('order-catalog-details').hidden = false;
+   renderCatalog(monthMenus);
+  }
+  renderPlan(preview);
  }
 }
 
@@ -331,11 +344,11 @@ function renderCart(focusKey,range){
  byId('mobile-cart-count').textContent = items.length+'개';
  byId('mobile-cart-total').textContent = money(total);
  byId('cart-total').textContent = money(total);
- const partial = hasPartialDate(items);
+ const partial = hasIncompletePlan(items,range);
  const canBook = canChangeReservation(range);
- let cartMessage = '다음 달 달력에서 날짜를 골라 주세요.';
+ let cartMessage = '다음 달에 받을 배송 플랜을 골라 주세요.';
  if(!canBook)cartMessage=closedReservationMessage(range);
- else if(partial)cartMessage='이전에 일부만 담은 날짜가 있어요. 달력에서 그 날짜를 다시 눌러 주세요.';
+ else if(partial)cartMessage='식단이 변경됐어요. 배송 플랜을 다시 선택해 주세요.';
  else if(items.length)cartMessage=`배송 ${deliveryCount(items)}일 · 배송비 무료`;
  byId('cart-delivery-count').textContent = cartMessage;
  byId('open-checkout').disabled = !items.length||partial||!canBook||noLongerAvailable(items,range);
@@ -346,11 +359,12 @@ function renderCart(focusKey,range){
  }
  const sorted = [...items].sort((a,b)=>a.date.localeCompare(b.date));
  cartItems.innerHTML = ORDER_CATEGORIES.map(category=>{
-  const group = sorted.filter(item=>shopProducts.get(item.id).category===category);
+  const group = categoryItems(sorted,category);
   if(!group.length)return '';
+  const plan = cartPlan(group,category,range);
+  const caption = plan?`${planLabel(plan)} · ${planWeekdays(category,plan.schedule).map(day=>DELIVERY_DAY_NAMES[day]).join('·')} · ${plan.dates.length}회`:'플랜 다시 선택';
   const rows = [...new Set(group.map(item=>item.date))].map(date=>
-   `<div class="cart-day"><div class="cart-day-heading"><p class="cart-date">${formatDay(date)}</p>
-    <button type="button" class="text-button" data-remove-date="${date}" data-remove-category="${category}" aria-label="${formatDay(date)} ${SUBSCRIPTION_NAMES[category]} 전체 빼기">이날 전체 빼기</button></div>
+   `<div class="cart-day"><p class="cart-date">${formatDay(date)}</p>
     ${group.filter(item=>item.date===date).map(item=>{
       const product = orderItemProduct(item);
      const allergens = allergensFor(item.id);
@@ -367,6 +381,8 @@ function renderCart(focusKey,range){
   ).join('');
   return `<section class="cart-category" data-cart-category="${category}">
    <h3><span>${SUBSCRIPTION_NAMES[category]} <small>${group.length}개</small></span><strong>${money(cartAmount(group))}</strong></h3>
+   <div class="cart-day-heading"><p class="cart-date">${caption}</p>
+    <button type="button" class="text-button" data-remove-plan="${category}" aria-label="${SUBSCRIPTION_NAMES[category]} 플랜 빼기">플랜 빼기</button></div>
    ${rows}
   </section>`;
  }).join('');
@@ -378,7 +394,7 @@ function renderCart(focusKey,range){
 
 function renderOrder(focusKey){
  const range = orderWindow();
- renderCalendar(focusKey,range);
+ renderCalendar(range);
  renderCart(focusKey,range);
 }
 
@@ -396,12 +412,6 @@ function showMenuView(page){
  renderOrder();
 }
 
-byId('jump-order-dates').addEventListener('click',()=>{
- const first = orderDays.querySelector('[data-day-toggle]:not(:disabled)');
- first?.focus({preventScroll:true});
- first?.scrollIntoView({block:'center'});
-});
-
 document.querySelectorAll('[data-order-category]').forEach(button=>{
  button.addEventListener('click',()=>{
   orderCategory=button.dataset.orderCategory;
@@ -409,33 +419,20 @@ document.querySelectorAll('[data-order-category]').forEach(button=>{
  });
 });
 
-orderDays.addEventListener('click',event=>{
- const button = event.target.closest('[data-day-toggle]');
- if(!button||button.disabled)return;
- const date = button.dataset.dayToggle;
- const range = orderWindow();
- if(!canChangeReservation(range)||!isInDeliveryMonth(date,range)||!isDeliveryDate(date))return;
- const menu = menuForDate(date,orderCategory);
- if(!menu.length)return;
- const items = cleanCart(activeCart(),range);
- const added = missingMenuItems(items,[date]);
- const full = !added.length;
- const next = full?items.filter(item=>item.date!==date||!menu.includes(item.id)):items.concat(added);
- updateCart(next,full?'그날의 메뉴를 모두 뺐습니다.':'그날의 메뉴를 모두 담았습니다.',{where:'calendar',date});
+planForm.addEventListener('change',()=>{
+ const {period,week,schedule} = planForm.elements;
+ planChoices[orderCategory] = {period:period.value,week:Number(week.value),schedule:schedule.value};
+ renderCalendar();
 });
-
-planForm.addEventListener('change',()=>renderPlan(orderWindow()));
 planForm.addEventListener('submit',event=>{
  event.preventDefault();
+ refreshMenuPlan();
  const range = orderWindow();
- const dates = planDates(planWeekdays(),range);
- const items = cleanCart(activeCart(),range);
- const added = missingMenuItems(items,dates);
- if(!added.length){
-  renderPlan(range);
-  return;
- }
- updateCart(items.concat(added),`${SUBSCRIPTION_NAMES[orderCategory]} ${dates.length}일치를 담았습니다.`);
+ if(!canChangeReservation(range))return;
+ const preview = planPreview(range);
+ if(!preview.items.length||preview.missing.length||preview.unchanged)return;
+ const others = cleanCart(activeCart(),range).filter(item=>shopProducts.get(item.id).category!==orderCategory);
+ updateCart(others.concat(preview.items),`${SUBSCRIPTION_NAMES[orderCategory]} ${preview.dates.length}회 배송 플랜을 담았습니다.`);
  planSummary.focus({preventScroll:true});
 });
 
@@ -451,15 +448,15 @@ byId('clear-cart').addEventListener('click',()=>{
 });
 
 cartItems.addEventListener('click',event=>{
- const button = event.target.closest('[data-portion],[data-remove-date]');
+ const button = event.target.closest('[data-portion],[data-remove-plan]');
  if(!button)return;
- const {portion:key,removeDate,removeCategory} = button.dataset;
+ const {portion:key,removePlan} = button.dataset;
  const items = cleanCart(activeCart());
  const matches = item=>cartKey(item.date,item.id)===key;
  const next = button.dataset.portion
   ? items.map(item=>matches(item)?{...item,portion:item.portion===1.5?1:1.5}:item)
-  : items.filter(item=>item.date!==removeDate||shopProducts.get(item.id).category!==removeCategory);
- updateCart(next,key?'담는 양과 가격을 변경했습니다.':'그날의 메뉴를 모두 뺐습니다.',{where:'cart',key});
+  : items.filter(item=>shopProducts.get(item.id).category!==removePlan);
+ updateCart(next,key?'담는 양과 가격을 변경했습니다.':`${SUBSCRIPTION_NAMES[removePlan]} 플랜을 뺐습니다.`,{where:'cart',key});
 });
 
 byId('order-allergen-options').addEventListener('change',()=>{
@@ -503,7 +500,7 @@ function openCheckout(){
   byId('cart-error').textContent=message;
   return;
  }
- if(hasPartialDate(items))return;
+ if(hasIncompletePlan(items,range))return;
  if(mobileCart.open)mobileCart.close();
  byId('checkout-error').textContent='';
  byId('checkout-order-summary').textContent=`${monthLabel.format(monthOf(range.firstDay))} 배송 ${deliveryCount(items)}일 · 메뉴 ${items.length}개 · ${money(cartAmount(items))}`;
@@ -532,8 +529,8 @@ checkoutForm.addEventListener('submit',event=>{
   error.textContent=closedReservationMessage(range);
   return;
  }
- if(!items.length||noLongerAvailable(items,range)||hasPartialDate(items)){
-  error.textContent='주문할 수 없는 날짜나 메뉴가 있어요. 장바구니를 다시 확인해 주세요.';
+ if(!items.length||noLongerAvailable(items,range)||hasIncompletePlan(items,range)){
+  error.textContent='배송 식단이나 일정이 변경됐어요. 플랜을 다시 선택해 주세요.';
   return;
  }
  const delivery = deliveryDetails();
@@ -552,6 +549,7 @@ checkoutForm.addEventListener('submit',event=>{
   id:previous?.id||crypto.randomUUID(),
   createdAt:previous?.createdAt||timestamp,
   updatedAt:timestamp,
+  plans:ORDER_CATEGORIES.map(category=>cartPlan(items,category,range)).filter(Boolean),
   items:items.map(item=>{
     const product = orderItemProduct(item);
    return {...item,name:product.name,category:product.category,unitPrice:product.price,price:itemPrice(item)};
@@ -571,9 +569,13 @@ checkoutForm.addEventListener('submit',event=>{
  navigateTo('history');
 });
 
+function canEditOrder(items,range){
+ return range.isOpen&&items.length&&!noLongerAvailable(items,range)&&!hasIncompletePlan(items,range);
+}
+
 function startEdit(order){
  const range = orderWindow();
- if(!range.isOpen||!order.items.length||noLongerAvailable(order.items,range)||hasPartialDate(order.items)){
+ if(!canEditOrder(order.items,range)){
   byId('history-status').textContent='예약 수정은 접수 중인 날짜의 기존 식단을 선택할 수 있을 때 가능해요.';
   return;
  }
@@ -581,6 +583,7 @@ function startEdit(order){
  const fields = Object.fromEntries(deliveryFieldNames.map(name=>[name,checkoutForm.elements[name].value]));
  const originalItems = new Map(order.items.map(item=>[cartKey(item.date,item.id),item]));
  editSession={id:order.id,updatedAt:order.updatedAt,firstDay:range.firstDay,items:cleanCart(order.items,range),originalItems,fields,consent:checkoutForm.elements.consent.checked};
+ planChoices=choicesForCart(editSession.items,range);
  deliveryFieldNames.forEach(name=>checkoutForm.elements[name].value=order[name]||'');
  checkoutForm.elements.consent.checked=false;
  const first = [...editSession.items].sort((a,b)=>a.date.localeCompare(b.date))[0];
@@ -592,6 +595,7 @@ function endEdit(){
  deliveryFieldNames.forEach(name=>checkoutForm.elements[name].value=editSession.fields[name]);
  checkoutForm.elements.consent.checked=editSession.consent;
  editSession=null;
+ planChoices=choicesForCart(shopState.cart,orderWindow());
 }
 
 byId('cancel-order-edit').addEventListener('click',()=>{
@@ -606,7 +610,9 @@ function renderSavedOrder(order,range){
  const dates = [...new Set(items.map(item=>item.date))];
  const month = dates.length&&dates[0].slice(0,7)===dates.at(-1).slice(0,7)
   ? `${monthLabel.format(monthOf(dates[0]))} `:'';
- const editable = range.isOpen&&items.length&&!noLongerAvailable(items,range)&&!hasPartialDate(items);
+ const editable = canEditOrder(items,range);
+ const plans = (Array.isArray(order.plans)?order.plans:[]).filter(plan=>ORDER_CATEGORIES.includes(plan?.category))
+  .map(plan=>`${SUBSCRIPTION_NAMES[plan.category]} ${escapeHTML(planLabel(plan))}`).join(' / ');
  const details = dates.map(date=>`<div class="history-menu"><strong>${escapeHTML(date)}</strong>
   ${ORDER_CATEGORIES.map(category=>{
    const lines=items.filter(item=>item.date===date&&item.category===category);
@@ -618,6 +624,7 @@ function renderSavedOrder(order,range){
  return `<article class="history-card">
   <div><span class="pill">이 기기에 저장됨</span><h3>${escapeHTML(order.customer)}님의 예약</h3>
    <p>${month}배송 ${dates.length}일 · 메뉴 ${items.length}개</p>
+   ${plans?`<p class="small muted">${plans}</p>`:''}
    <p>${escapeHTML(order.complexName)} ${escapeHTML(order.building)}동 ${escapeHTML(order.unit)}호 · ${escapeHTML(order.phone)}</p>
    ${order.deliveryNotes?`<p class="delivery-notes-preview">배송 요청사항 · ${escapeHTML(order.deliveryNotes)}</p>`:''}
    <details><summary>배송일별 예약 보기</summary>${details}</details>
@@ -708,6 +715,7 @@ byId('confirm-delete').addEventListener('click',()=>{
 window.addEventListener('storage',event=>{
  if(event.key===ORDER_STORAGE_KEY){
   shopState=loadShop();
+  if(!editSession)planChoices=choicesForCart(shopState.cart,orderWindow());
   renderOrder();
   renderHistory();
  }else if(event.key===LEGACY_STORAGE_KEY){
@@ -720,7 +728,7 @@ window.addEventListener('plating-menu-change',()=>{
  const hadCheckout = checkout.open;
  if(hadCheckout)checkout.close();
  const range = orderWindow();
- const closedEdit = editSession&&(noLongerAvailable(editSession.items,range)||hasPartialDate(editSession.items));
+ const closedEdit = editSession&&!canEditOrder(editSession.items,range);
  if(closedEdit)endEdit();
  const cart = cleanCart(shopState.cart,range);
  const removed = cart.length<shopState.cart.length;
@@ -740,6 +748,7 @@ function refreshReservationPeriod(){
  if(mobileCart.open)mobileCart.close();
  if(editSession)endEdit();
  const cart = cleanCart(shopState.cart,range);
+ planChoices=choicesForCart(cart,range);
  if(cart.length<shopState.cart.length)updateCart(cart,'접수가 끝난 날짜의 메뉴를 장바구니에서 뺐습니다.');
  else renderOrder();
  renderHistory();

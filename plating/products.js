@@ -41,9 +41,24 @@ PRODUCTS.push(
  {id:'dried-shrimp',category:'side',name:'건새우볶음',price:3600,description:'작은 건새우를 고소하게 볶아 밥과 곁들이기 좋은 반찬입니다.',image:photo('side-dried-shrimp'),badge:'마른반찬 예시',weight:80,ingredients:[['건새우','샘플'],['간장','샘플'],['참깨','샘플']],allergens:['새우','대두','밀','참깨'],nutrition:[202,12,21,8,5,610],query:'마른 새우'}
 );
 const SUBSCRIPTION_NAMES={salad:'샐러드',side:'반찬'};
-const SIDE_MENU_CYCLE=PRODUCTS.filter(product=>product.category==='side').map(product=>product.id);
+// 국·메인·밑반찬으로 구성한 식단 예시입니다.
+PRODUCTS.push(...[
+ ['cod-bean-sprout-soup','대구살 콩나물국',5500,['생선','대두']],
+ ['beef-seaweed-soup','소고기 미역국',5500,['대두','밀']],
+ ['chicken-gomtang','맑은 닭곰탕',5900,[]],
+ ['tofu-doenjang-soup','두부 된장국',4500,['대두']],
+ ['pork-mushroom-bulgogi','돼지고기 버섯불고기',6900,['대두','밀']],
+ ['boneless-braised-chicken','순살 간장찜닭',6900,['대두','밀']],
+ ['tomato-meatballs','토마토 미트볼조림',6500,['토마토','달걀','밀']],
+ ['braised-mackerel-radish','삼치 무조림',6900,['생선','대두','밀']],
+ ['vegetable-japchae','채소잡채',4900,['대두','밀','참깨']],
+ ['braised-lotus-quail-eggs','연근 메추리알조림',4200,['대두','밀']],
+ ['stir-fried-potatoes','감자채볶음',3500,[]],
+ ['spinach-sesame','시금치나물',3400,['참깨']],
+ ['stir-fried-cabbage','양배추볶음',3500,[]]
+].map(([id,name,price,allergens])=>({id,category:'side',name,price,allergens})));
 // 식재료에 명시된 토마토도 알레르기 확인 목록에 반영합니다.
-PRODUCTS.forEach(product=>{if(product.ingredients.some(([name])=>name.includes('토마토'))&&!product.allergens.includes('토마토'))product.allergens.push('토마토');});
+PRODUCTS.forEach(product=>{if(product.ingredients?.some(([name])=>name.includes('토마토'))&&!product.allergens.includes('토마토'))product.allergens.push('토마토');});
 const SHIPPING_DAYS=[1,2,3,4,5];
 const CATEGORIES={salad:'샐러드',side:'반찬',juice:'주스·음료',sandwich:'샌드위치',lunch:'도시락'};
 const ALLERGENS=['우유','달걀','밀','대두','견과류','생선','새우','토마토','참깨','오징어'];
@@ -54,6 +69,16 @@ const nutritionUnits=['kcal','g','g','g','g','mg'];
 
 // 같은 배송일에는 항상 같은 메뉴가 나오도록 평일 순서대로 편성합니다.
 const MENU_CYCLE=[['green','chicken'],['tofu','sweetpotato'],['egg','mushroom'],['salmon','chickpea'],['shrimp','pumpkin'],['bulgogi','beet'],['chicken','chickpea'],['tofu','beet'],['egg','pumpkin'],['salmon','sweetpotato'],['shrimp','mushroom'],['bulgogi','green']];
+const SIDE_MENU_CYCLE=[
+ ['cod-bean-sprout-soup','pork-mushroom-bulgogi','vegetable-japchae','braised-lotus-quail-eggs','dried-squid'],
+ ['beef-seaweed-soup','boneless-braised-chicken','tomato-meatballs','stir-fried-potatoes','seaweed-flakes'],
+ ['chicken-gomtang','braised-mackerel-radish','vegetable-japchae','spinach-sesame','braised-black-beans'],
+ ['tofu-doenjang-soup','pork-mushroom-bulgogi','tomato-meatballs','stir-fried-cabbage','braised-burdock'],
+ ['beef-seaweed-soup','braised-mackerel-radish','vegetable-japchae','stir-fried-potatoes','anchovy-stir-fry'],
+ ['cod-bean-sprout-soup','boneless-braised-chicken','tomato-meatballs','braised-lotus-quail-eggs','spinach-sesame'],
+ ['tofu-doenjang-soup','pork-mushroom-bulgogi','vegetable-japchae','stir-fried-cabbage','dried-squid'],
+ ['chicken-gomtang','boneless-braised-chicken','braised-mackerel-radish','stir-fried-potatoes','braised-burdock']
+];
 function sampleMenuForDate(dateString,category='salad'){
  const date=new Date(dateString+'T00:00:00Z');
  const weekday=date.getUTCDay();
@@ -63,7 +88,7 @@ function sampleMenuForDate(dateString,category='salad'){
  const deliveryIndex=week*5+weekday-1;
  const position=(index,length)=>((index%length)+length)%length;
  if(category==='side'){
-  return Array.from({length:5},(_,index)=>SIDE_MENU_CYCLE[position(deliveryIndex*2+index,SIDE_MENU_CYCLE.length)]);
+  return SIDE_MENU_CYCLE[position(week*2+Number(weekday===4),SIDE_MENU_CYCLE.length)];
  }
  return MENU_CYCLE[position(deliveryIndex,MENU_CYCLE.length)];
 }

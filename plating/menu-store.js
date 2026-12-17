@@ -1,12 +1,18 @@
 const MENU_PLAN_KEY = 'plating.menu-plan.v1';
 const MENU_CATEGORIES = ['side','salad'];
+const DELIVERY_WEEKDAYS = {side:[1,4],salad:[1,3,5]};
+const DELIVERY_DAY_NAMES = ['일','월','화','수','목','금','토'];
+const PLAN_WEEK_COUNT = 4;
+const PLAN_DAY_COUNT = PLAN_WEEK_COUNT*7;
 const baseMenuProducts = new Map(PRODUCTS.map(product=>[product.id,product]));
 const menuProducts = new Map();
 
-function isDeliveryDate(date){
+function isDeliveryDate(date,category){
  if(typeof date!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(date))return false;
  const parsed = new Date(date+'T00:00:00Z');
- return SHIPPING_DAYS.includes(parsed.getUTCDay())&&parsed.toISOString().slice(0,10)===date;
+ const weekdays = category?DELIVERY_WEEKDAYS[category]??[]:SHIPPING_DAYS;
+ return weekdays.includes(parsed.getUTCDay())&&parsed.toISOString().slice(0,10)===date&&
+  (!category||parsed.getUTCDate()<=PLAN_DAY_COUNT);
 }
 
 function menuProductDetails(item){
@@ -80,7 +86,7 @@ function updateMenuPlan(change){
 }
 
 function menuForDate(date,category='salad'){
- if(!isDeliveryDate(date))return [];
+ if(!isDeliveryDate(date,category))return [];
  const month = menuPlan.months[date.slice(0,7)];
  return month?month[date]?.[category]??[]:sampleMenuForDate(date,category);
 }

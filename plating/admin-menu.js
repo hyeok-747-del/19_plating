@@ -42,7 +42,7 @@
    const value = new Date(Date.UTC(year,month,day));
    const date = value.toISOString().slice(0,10);
    const label = dayFormat.format(value);
-   if(!SHIPPING_DAYS.includes(value.getUTCDay())){
+   if(!isDeliveryDate(date,plannerCategory)){
     cells.push(`<div class="menu-calendar-closed"><span>${label}</span><small>배송 없음</small></div>`);
     continue;
    }
@@ -76,7 +76,7 @@
 
  function changeDate(date,id,add){
   const item = menuProducts.get(id);
-  if(!isDeliveryDate(date)||item?.category!==plannerCategory)return;
+  if(!isDeliveryDate(date,plannerCategory)||item?.category!==plannerCategory)return;
   try{
    const changed = updateMenuPlan(plan=>{
     const month = date.slice(0,7);

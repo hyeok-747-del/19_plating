@@ -81,23 +81,22 @@
 .cart-portion-bar button:disabled { opacity: .5; cursor: default; }
 .order-plan {
  margin-top: .75rem;
+ padding: .75rem .8rem;
  border: 1px solid var(--order-line);
  border-radius: 8px;
  background: var(--order-pale);
 }
-.order-plan summary { padding: .65rem .8rem; font-weight: 700; cursor: pointer; }
+.order-plan h3 { margin: 0 0 .55rem; font-size: 1rem; }
 .order-plan form {
  display: flex;
  flex-wrap: wrap;
  align-items: end;
  gap: .65rem 1rem;
- padding: .15rem .8rem .8rem;
  font-size: .88rem;
 }
-.order-plan fieldset { min-width: 0; margin: 0; border: 0; padding: 0; }
-.order-plan legend, .order-plan-start { font-weight: 650; }
-.order-plan-start { display: grid; gap: .25rem; }
-.order-plan-start[hidden] { display: none; }
+.order-plan fieldset { min-width: 0; flex-basis: 100%; margin: 0; border: 0; padding: 0; }
+.order-plan-field { display: grid; gap: .25rem; font-weight: 650; }
+.order-plan-field[hidden] { display: none; }
 .order-plan select {
  min-height: 40px;
  padding: .35rem .5rem;
@@ -107,15 +106,19 @@
  color: inherit;
  font: inherit;
 }
-.order-plan-weekdays { display: flex; flex-wrap: wrap; gap: .2rem .7rem; }
-.order-plan-weekdays label { display: flex; align-items: center; gap: .3rem; min-height: 40px; }
-.order-plan-weekdays input { margin: 0; accent-color: var(--order-accent); }
+.order-plan-options { display: flex; flex-wrap: wrap; gap: .35rem; }
+.order-plan-options label { display: flex; align-items: center; gap: .4rem; min-height: 42px; padding: .35rem .6rem; border: 1px solid var(--order-line); border-radius: 7px; background: #fff; cursor: pointer; }
+.order-plan-options label:has(input:checked) { border-color: var(--order-accent); font-weight: 650; }
+.order-plan-options input { margin: 0; accent-color: var(--order-accent); }
+#order-salad-schedule { margin: 0; font-weight: 650; }
 .order-plan [role="status"] { flex-basis: 100%; margin: 0; }
+.order-plan-deliveries { align-self: center; }
+.order-plan-deliveries summary { cursor: pointer; }
+.order-plan-deliveries p { margin: .3rem 0 0; }
 .order-plan .button { min-height: 40px; padding: .45rem .8rem; font-size: inherit; }
 .order-plan .button:disabled { opacity: .55; cursor: default; }
 .calendar-context { min-height: 26px; margin: .55rem 0; }
 .calendar-context p { margin: 0; font-size: .76rem; color: #55644f; word-break: keep-all; }
-#jump-order-dates { color: var(--order-accent); font-size: .76rem; line-height: 1.3; margin: 0; white-space: nowrap; }
 .order-weekdays, .order-days { display: grid; grid-template-columns: repeat(7,minmax(0,1fr)); gap: .4rem; }
 .order-weekdays { margin-bottom: .45rem; }
 .order-weekdays span {
@@ -136,6 +139,8 @@
 .order-day { display: flex; flex-direction: column; padding-bottom: .3rem; }
 .order-day-gap { border-color: transparent; background: #f7f8f4; }
 .order-day-selected { border-color: #70937b; background: #f2f7ef; }
+.order-day-selected .order-day-heading { color: white; background: var(--order-accent); }
+.order-day-preview .order-day-heading { background: #e3eee4; }
 .order-day-closed { background: #f6f6f2; color: #536055; }
 .order-day-content {
  display: flex;
@@ -163,8 +168,6 @@
  background: transparent;
  text-align: left;
 }
-.order-day-button:hover { background: #e9f0e4; }
-.order-day-button[aria-pressed="true"] .order-day-heading { color: white; background: var(--order-accent); }
 .order-day-content time strong { font-size: 1.03rem; }
 .order-day-content time span { display: none; }
 .order-day-state { font-size: .68rem; word-break: keep-all; font-weight: 650; text-align: right; }

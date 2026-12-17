@@ -20,229 +20,207 @@ def run(source,probe,query=''):
     finally:temp.unlink(missing_ok=True)
 probe=r'''
 document.addEventListener('DOMContentLoaded',()=>{
-const checks=[];
-const check=(name,ok)=>checks.push({name,ok:!!ok});
-const tab=category=>document.querySelector('[data-order-category="'+category+'"]').click();
-const menuView=page=>document.querySelector('[data-order-view="'+page+'"]').click();
-const boardDay=date=>document.querySelector('[data-calendar-date="'+date+'"]');
-const day=date=>document.querySelector('[data-day-toggle="'+date+'"]');
-const portion=(date,id)=>document.querySelector('[data-portion="'+cartKey(date,id)+'"]');
-const fill=()=>{
- checkoutForm.elements.customer.value='예약 고객';
- checkoutForm.elements.phone.value='010-1234-5678';
- checkoutForm.elements.complex.value='artverus-2';
- checkoutForm.elements.building.value='205';
- checkoutForm.elements.unit.value='1203';
- checkoutForm.elements.deliveryNotes.value='문 앞에 <놓아주세요>';
- checkoutForm.elements.consent.checked=true;
-};
-try{
- check('홈과 반찬 사진',document.body.dataset.currentPage==='home'&&document.querySelectorAll('#home-side-products img').length===3);
- navigateTo('subscribe');
- check('이전 구독 주소는 다음 달 예약 화면으로 이동',document.body.dataset.currentPage==='order'&&!byId('order').hidden);
- navigateTo('menu');
- check('식단표 주소에서는 이번 달 메뉴를 조회',document.body.dataset.currentPage==='menu'&&
-  document.querySelector('[data-order-view="menu"]').getAttribute('aria-current')==='page'&&cartDock.hidden);
- const RealDate=Date;
- let testTime='2032-01-14T23:59:59+09:00';
- window.Date=class extends RealDate{
-  constructor(...args){super(...(args.length?args:[testTime]));}
-  static now(){return new RealDate(testTime).getTime();}
+ const checks=[];
+ const check=(name,ok)=>checks.push({name,ok:!!ok});
+ const tab=category=>document.querySelector('[data-order-category="'+category+'"]').click();
+ const menuView=page=>document.querySelector('[data-order-view="'+page+'"]').click();
+ const boardDay=date=>document.querySelector('[data-calendar-date="'+date+'"]');
+ const portion=(date,id)=>document.querySelector('[data-portion="'+cartKey(date,id)+'"]');
+ const time=value=>new RealDate(value);
+ const days=category=>[...new Set(categoryItems(activeCart(),category).map(item=>item.date))].sort();
+ const weekdays=dates=>dates.map(date=>new Date(date+'T00:00:00Z').getUTCDay());
+ const choose=(period,week,schedule='twice')=>{
+  planForm.elements.period.value=period;
+  planForm.elements.week.value=String(week);
+  planForm.elements.schedule.value=schedule;
+  planForm.dispatchEvent(new Event('change',{bubbles:true}));
  };
- refreshReservationPeriod();
- check('접수 전 이번 달 식단표에는 달력과 메뉴만 표시',
-  byId('order-month-title').textContent==='2032년 1월'&&boardDay('2032-01-30').querySelector('.calendar-item')&&
-  !day('2032-01-30')&&byId('order-reservation-window').hidden&&byId('open-mobile-cart').hidden);
- menuView('order');
- check('15일 전 다음 달 탭에 공개일을 표시하고 주문 도구를 숨김',
-  byId('order-month-title').textContent==='2032년 2월'&&byId('order-reservation-window').textContent.includes('1월 15일')&&
-  !boardDay('2032-02-02')&&byId('order-calendar-board').hidden&&byId('order-plan').hidden&&cartDock.hidden);
- testTime='2032-01-15T00:00:00+09:00';
- refreshReservationPeriod();
- check('서울 기준 15일 자정부터 다음 달 1일~말일 식단 접수',
-  orderWindow().firstDay==='2032-02-01'&&orderWindow().lastDay==='2032-02-29'&&
-  day('2032-02-02')&&day('2032-02-27')&&byId('order-reservation-window').textContent.includes('1월 31일')&&
-  !cartDock.hidden&&!byId('open-mobile-cart').hidden&&!byId('order-plan').hidden);
- const cells=[...orderDays.querySelectorAll('[data-calendar-date]')];
- check('윤년 2월 1일부터 29일까지 모두 표시',cells.length===29&&cells[0].dataset.calendarDate==='2032-02-01'&&cells[28].dataset.calendarDate==='2032-02-29');
- check('주말 날짜는 배송 없이 표시',cells.filter(cell=>[0,6].includes(new Date(cell.dataset.calendarDate+'T00:00:00Z').getUTCDay())).every(cell=>!cell.querySelector('button')&&!cell.querySelector('.calendar-item')));
- check('평일 반찬은 5종 유지',cells.filter(cell=>[1,2,3,4,5].includes(new Date(cell.dataset.calendarDate+'T00:00:00Z').getUTCDay())).every(cell=>cell.querySelectorAll('.calendar-item').length===5));
- menuView('menu');
- check('다음 달 접수 기간에도 이번 달은 조회 전용',byId('order-month-title').textContent==='2032년 1월'&&
-  boardDay('2032-01-30').querySelector('.calendar-item')&&!day('2032-01-30')&&byId('order-plan').hidden&&cartDock.hidden);
- menuView('order');
- check('다음 달 식단에서만 장바구니 열림',byId('order-month-title').textContent==='2032년 2월'&&
-  document.querySelector('[data-order-view="order"]').getAttribute('aria-current')==='page'&&!cartDock.hidden);
- tab('salad');
- check('한 달치 기본 선택과 배송 횟수 미리보기',
-  planForm.elements.period.value==='month'&&planSummary.textContent.includes('샐러드 배송 12회'));
- planForm.requestSubmit();
- check('한 달치는 해당 월의 월·수·금 배송일만 담김',
-  activeCart().length===24&&deliveryCount(activeCart())===12&&activeCart().every(item=>
-   item.date.startsWith('2032-02-')&&[1,3,5].includes(new Date(item.date+'T00:00:00Z').getUTCDay())));
- updateCart([], '');
- planForm.elements.period.value='two-weeks';
- planForm.elements.period.dispatchEvent(new Event('change',{bubbles:true}));
- planWeek.value='2032-02-16';
- planWeek.dispatchEvent(new Event('change',{bubbles:true}));
- check('2주치 배송 횟수와 금액 미리보기',planSummary.textContent.includes('샐러드 배송 6회')&&planSummary.textContent.includes('원')&&
-  ![...planWeek.options].some(option=>option.value==='2032-02-23'));
- planForm.requestSubmit();
- const planDays=['2032-02-16','2032-02-18','2032-02-20','2032-02-23','2032-02-25','2032-02-27'];
- check('2주치가 대상 배송월 안에서 한 번에 담김',activeCart().length===12&&deliveryCount(activeCart())===6&&activeCart().every(item=>planDays.includes(item.date)));
- const firstSalad=activeCart()[0];
- portion(firstSalad.date,firstSalad.id).click();
- planForm.requestSubmit();
- check('같은 2주치를 다시 담아도 중복 없이 기존 양 유지',activeCart().length===12&&activeCart()[0].portion===1.5);
- day('2032-02-18').click();
- day('2032-02-19').click();
- check('2주치에서 날짜 하나를 다른 날로 바꿀 수 있음',deliveryCount(activeCart())===6&&
-  !activeCart().some(item=>item.date==='2032-02-18')&&activeCart().some(item=>item.date==='2032-02-19'));
- updateCart([], '');
- testTime='2032-01-31T23:59:59+09:00';
- tab('side');
- const [first,second]=[...orderDays.querySelectorAll('[data-day-toggle]:not(:disabled)')].map(button=>button.dataset.dayToggle);
- const sides=menuForDate(first,'side');
- day(first).click();
- check('날짜 한 번 클릭으로 반찬 5종과 합계',activeCart().length===5&&activeCart().every(item=>item.date===first)&&cartAmount(activeCart())===sides.reduce((sum,id)=>sum+shopProducts.get(id).price,0)&&day(first).getAttribute('aria-pressed')==='true');
- menuView('menu');
- byId('open-mobile-cart').click();
- check('이번 달을 보는 동안 장바구니는 보관하고 모바일 주문은 열리지 않음',cartDock.hidden&&!mobileCart.open&&
-  !orderDays.querySelector('[data-day-toggle]')&&loadShop().cart.length===5);
- menuView('order');
- check('다음 달 예약으로 돌아오면 담은 날짜 복원',!cartDock.hidden&&day(first).getAttribute('aria-pressed')==='true');
- const before=cartAmount(activeCart());
- portion(first,sides[0]).click();
- check('한 상품만 양과 가격이 1.5배',activeCart().filter(item=>item.portion===1.5).length===1&&cartAmount(activeCart())===before+shopProducts.get(sides[0]).price/2);
- check('달력은 날짜마다 하나의 버튼만 제공',document.querySelectorAll('[data-calendar-date="'+first+'"] button').length===1&&!cartItems.querySelector('[data-remove-item]'));
- updateCart(activeCart().filter(item=>item.id!==sides[1]),'');
- check('이전에 일부만 담긴 날짜는 전체를 담아야 예약 가능',byId('open-checkout').disabled);
- day(first).click();
- check('이전 부분 선택에 나머지를 담고 1.5배 유지',activeCart().length===5&&activeCart().find(item=>item.id===sides[0]).portion===1.5);
- tab('salad');
- check('샐러드 탭 전환 후 반찬 5종 유지',activeCart().length===5&&day(first).querySelectorAll('.calendar-item').length===2&&
-  menuForDate(first,'salad').every(id=>byId('order-catalog').querySelector(`[href="detail.html?id=${id}"]`)));
- day(first).click();
- day(second).click();
- check('샐러드도 날짜 전체 담기',activeCart().length===9&&deliveryCount(activeCart())===2&&document.querySelectorAll('[data-cart-category]').length===2);
- cartItems.querySelector('[data-remove-date="'+second+'"][data-remove-category="salad"]').click();
- check('장바구니에서 선택한 날짜의 해당 종류만 빼기',activeCart().length===7&&activeCart().every(item=>item.date===first));
- day(second).click();
- tab('side');
- check('왕복해도 장바구니 두 분류와 선택 유지',activeCart().length===9&&day(first).getAttribute('aria-pressed')==='true'&&byId('mobile-cart-count').textContent==='9개');
- const basic=activeCart().reduce((sum,item)=>sum+shopProducts.get(item.id).price,0);
- byId('cart-all-portion').click();
- check('전체 1.5배 합계와 저장',activeCart().every(item=>item.portion===1.5)&&cartAmount(activeCart())===basic*1.5&&loadShop().cart.length===9&&loadShop().cart.every(item=>item.portion===1.5));
- byId('cart-all-portion').click();
- check('전체 기본량 되돌리기',activeCart().every(item=>item.portion===1)&&cartAmount(activeCart())===basic);
- portion(first,sides[0]).click();
- const expected=cartAmount(activeCart());
- const matched=shopProducts.get(sides[0]).allergens[0];
- const box=[...document.querySelectorAll('#order-allergen-options input')].find(input=>input.value===matched);
- box.checked=true;box.dispatchEvent(new Event('change',{bubbles:true}));
- check('확인한 알레르기 성분이 달력과 장바구니에 표시',day(first).textContent.includes('⚠')&&cartItems.textContent.includes(matched+' 포함'));
- byId('open-mobile-cart').click();
- check('모바일에서도 같은 장바구니 요소를 사용',mobileCart.open&&mobileCart.contains(cartPanel));
- byId('open-checkout').click();
- check('함께 담은 메뉴를 한 번에 예약',checkout.open&&!mobileCart.open&&byId('checkout-order-summary').textContent.includes(money(expected)));
- fill();
- checkoutForm.requestSubmit();
- check('한 예약으로 저장하고 장바구니 비우기',shopState.orders.length===1&&shopState.orders[0].items.length===9&&shopState.orders[0].total===expected&&shopState.cart.length===0&&document.body.dataset.currentPage==='history');
- const saved=shopState.orders[0];
- check('배송지·용량·가격 기록 보존',saved.complex==='artverus-2'&&saved.items.find(item=>item.date===first&&item.id===sides[0]).portion===1.5&&byId('subscriptions').textContent.includes('문 앞에 <놓아주세요>')&&byId('subscriptions').textContent.includes('샐러드'));
- navigateTo('order');tab('salad');
- day(second).click();
- check('새 장바구니 상품은 기본량으로 담김',shopState.cart[0].portion===1);
- navigateTo('history');
- document.querySelector('[data-edit-order]').click();
- check('예약 수정은 기존 장바구니와 분리',activeCart().length===9&&shopState.cart.length===2&&editSession.id===saved.id);
- const editedPortion=portion(first,sides[0]);
- editedPortion.click();
- byId('open-checkout').click();
- fill();
- checkoutForm.requestSubmit();
- check('수정한 예약만 갱신하고 개인 장바구니 복귀',!editSession&&shopState.orders.length===1&&shopState.orders[0].id===saved.id&&shopState.orders[0].total===basic&&activeCart().length===2);
- const oldRecord={id:'old-sample',customer:'이전 주문',phone:'010-1111-2222',start:first,category:'side',packsPerShipment:3,address:'이전 주소',schedule:[{date:first,products:sides.slice(0,2)}],total:10000};
- localStorage.setItem(LEGACY_STORAGE_KEY,JSON.stringify([oldRecord]));
- legacyOrders=loadLegacyOrders();
- renderHistory();
- check('이전 정기구독 내역과 그때의 가격 보존',byId('subscriptions').textContent.includes('이전 정기구독 내역')&&byId('subscriptions').textContent.includes('10,000원'));
- document.querySelector('[data-delete-legacy]').click();byId('confirm-delete').click();
- check('이전 예약을 삭제해도 최신 예약 유지',legacyOrders.length===0&&shopState.orders.length===1);
- navigateTo('order');
- tab('side');day(first).click();
- const confirmClear=window.confirm;
- window.confirm=()=>false;
- byId('clear-cart').click();
- check('전체 비우기 취소 시 두 종류 유지',activeCart().length===7);
- window.confirm=()=>true;
- byId('clear-cart').click();
- window.confirm=confirmClear;
- check('전체 비우기 후 선택·합계·저장 내역',activeCart().length===0&&loadShop().cart.length===0&&loadShop().orders.length===1&&byId('cart-total').textContent==='0원'&&day(first).getAttribute('aria-pressed')==='false'&&byId('clear-cart').disabled);
- check('유효하지 않은 날짜나 상품은 복원되지 않음',cleanCart([{date:'2025-01-01',id:sides[0]},{date:first,id:'invalid'},{date:'9999-02-31',id:sides[0]}]).length===0);
- day(first).click();
- byId('open-checkout').click();
- fill();
- testTime='2032-02-01T00:00:00+09:00';
- checkoutForm.requestSubmit();
- check('마감 전에 열어둔 배송 정보 창에서도 월초에는 접수 불가',
-  checkout.open&&shopState.orders.length===1&&byId('checkout-error').textContent.includes('2월 15일'));
- refreshReservationPeriod();
- menuView('menu');
- check('월초에는 확정 배송을 보존하고 지난 장바구니만 정리',
-  !checkout.open&&loadShop().cart.length===0&&loadShop().orders[0].id===saved.id&&
-  boardDay(first).querySelector('.calendar-item')&&!day(first)&&!byId('subscriptions').querySelector('[data-edit-order]'));
- menuView('order');
- testTime='2032-02-15T00:00:00+09:00';
- refreshReservationPeriod();
- check('다음 접수는 새 배송월을 열고 기존 예약은 그대로 조회',
-  orderWindow().firstDay==='2032-03-01'&&!day('2032-03-01').disabled&&
-  loadShop().orders.length===1&&loadShop().orders[0].items.every(item=>item.date.startsWith('2032-02-')));
- const customDate='2032-03-01';
- const customId='qa-menu';
- updateMenuPlan(plan=>{
-  plan.items.push({id:customId,category:'side',name:'제철 반찬 <샘플>',price:6300});
-  plan.months['2032-03']={[customDate]:{side:[customId]}};
- });
- check('관리자 식단의 이름과 가격만 예약 달력에 반영',
-  !day(customDate).disabled&&day(customDate).textContent.includes('제철 반찬 <샘플>')&&
-  day(customDate).textContent.includes('6,300원')&&boardDay('2032-03-02')&&!day('2032-03-02')&&
-  byId('order-catalog').querySelectorAll('a').length===1&&byId('order-catalog').querySelector(`[href="detail.html?id=${customId}"]`));
- planForm.elements.period.value='month';
- planForm.elements.period.dispatchEvent(new Event('change',{bubbles:true}));
- check('한 달치 담기는 직접 편성된 배송일만 집계',planSummary.textContent.includes('배송 1회'));
- day(customDate).click();
- byId('open-checkout').click();
- fill();
- updateMenuPlan(plan=>{plan.items.find(item=>item.id===customId).price=7100;});
- check('가격이 바뀌면 배송 정보 창을 닫고 변경 금액을 표시',!checkout.open&&cartAmount(activeCart())===7100);
- byId('open-checkout').click();
- fill();
- checkoutForm.requestSubmit();
- const customOrder=shopState.orders[0];
- check('직접 편성한 메뉴로 예약 저장',customOrder.items[0].id===customId&&customOrder.total===7100);
- updateMenuPlan(plan=>{
-  Object.assign(plan.items.find(item=>item.id===customId),{name:'새 반찬 이름',price:7600});
- });
- document.querySelector(`[data-edit-order="${customOrder.id}"]`).click();
- byId('open-checkout').click();
- fill();
- checkoutForm.requestSubmit();
- check('메뉴를 수정한 뒤에도 같은 예약의 이름과 가격 유지',shopState.orders[0].id===customOrder.id&&
-  shopState.orders[0].total===7100&&shopState.orders[0].items[0].name==='제철 반찬 <샘플>');
- const december=orderWindow(new RealDate('2026-12-31T23:59:59+09:00'));
- const january=orderWindow(new RealDate('2027-01-01T00:00:00+09:00'));
- check('서울 기준 연말과 연초 접수 경계',december.isOpen&&december.firstDay==='2027-01-01'&&
-  december.lastDay==='2027-01-31'&&!january.isOpen&&january.firstDay==='2027-02-01');
- window.Date=RealDate;
- check('JS 오류 없음',qaErrors.length===0);
-}catch(error){
- checks.push({name:String(error),ok:false,stack:error.stack});
-}
-const output=document.createElement('pre');
-output.id='qa-result';
-output.textContent=JSON.stringify(checks);
-document.body.replaceChildren(output);
+ const add=()=>planForm.requestSubmit();
+ const fill=()=>{
+  checkoutForm.elements.customer.value='예약 고객';
+  checkoutForm.elements.phone.value='010-1234-5678';
+  checkoutForm.elements.complex.value='artverus-2';
+  checkoutForm.elements.building.value='205';
+  checkoutForm.elements.unit.value='1203';
+  checkoutForm.elements.deliveryNotes.value='문 앞에 <놓아주세요>';
+  checkoutForm.elements.consent.checked=true;
+ };
+ const RealDate=Date;
+ try{
+  check('홈과 반찬 사진',document.body.dataset.currentPage==='home'&&document.querySelectorAll('#home-side-products img').length===3);
+  navigateTo('subscribe');
+  check('이전 구독 링크는 다음 달 예약 화면',document.body.dataset.currentPage==='order'&&!byId('order').hidden);
+  let testTime='2032-01-14T23:59:59+09:00';
+  window.Date=class extends RealDate{
+   constructor(...args){super(...(args.length?args:[testTime]));}
+   static now(){return RealDate.parse(testTime);}
+  };
+  refreshReservationPeriod();
+  check('15일 전에는 다음 달 공개일만 표시',
+   byId('order-month-title').textContent==='2032년 2월'&&byId('order-reservation-window').textContent.includes('1월 15일')&&
+   byId('order-calendar-board').hidden&&byId('order-plan').hidden&&cartDock.hidden);
+  menuView('menu');
+  check('이번 달 식단은 관리자 달력과 같은 날짜를 조회',
+   byId('order-month-title').textContent==='2032년 1월'&&boardDay('2032-01-05').querySelector('.calendar-item')&&
+   !boardDay('2032-01-05').querySelector('button')&&cartDock.hidden&&byId('order-reservation-window').hidden);
+  menuView('order');
+  testTime='2032-01-15T00:00:00+09:00';
+  refreshReservationPeriod();
+  check('15일 자정부터 다음 달 식단과 예약 플랜 공개',
+   orderWindow().firstDay==='2032-02-01'&&orderWindow().lastDay==='2032-02-29'&&
+   byId('order-reservation-window').textContent.includes('1월 31일')&&!byId('order-plan').hidden&&!cartDock.hidden);
+  const cells=[...orderDays.querySelectorAll('[data-calendar-date]')];
+  check('달력에 윤년 말일을 표시하고 플랜은 1일부터 28일까지 적용',
+   cells.length===29&&cells[28].textContent.includes('배송 없음')&&
+   menuForDate('2032-02-02','side').length===5&&menuForDate('2032-02-03','side').length===0);
+  check('반찬 예시 식단에 국과 메인 메뉴 포함',
+   menuForDate('2032-02-02','side').some(id=>shopProducts.get(id).name.endsWith('국')||shopProducts.get(id).name.endsWith('곰탕'))&&
+   menuForDate('2032-02-02','side').some(id=>['pork-mushroom-bulgogi','boneless-braised-chicken','tomato-meatballs','braised-mackerel-radish','vegetable-japchae'].includes(id)));
+  check('달력 날짜는 조회용이고 플랜만 담을 수 있음',
+   !orderDays.querySelector('button')&&planForm.elements.period.length===2&&planSummary.textContent.includes('반찬 배송 8회'));
+
+  add();
+  check('반찬 4주 주2회는 월·목 8회',
+   days('side').length===8&&weekdays(days('side')).join()===Array(4).fill('1,4').join()&&activeCart().length===40);
+  const first=days('side')[0];
+  const mainId=menuForDate(first,'side')[1];
+  portion(first,mainId).click();
+  choose('regular',1,'monday');
+  add();
+  check('주1회 월요일을 고르면 4회로 바뀌고 기존에 담은 양은 유지',
+   days('side').length===4&&weekdays(days('side')).every(day=>day===1)&&
+   activeCart().find(item=>item.date===first&&item.id===mainId).portion===1.5);
+  choose('regular',1,'thursday');
+  add();
+  check('주1회는 목요일 4회도 선택 가능',days('side').length===4&&weekdays(days('side')).every(day=>day===4));
+  choose('trial',3);
+  add();
+  check('반찬 체험형 3주차는 해당 월·목에만 두 번 배송',
+   days('side').join()==='2032-02-16,2032-02-19'&&byId('order-plan-date-list').textContent.includes('2월 19일'));
+
+  tab('salad');
+  check('샐러드는 매주 월·수·금 고정이고 4주 12회',byId('order-side-schedule').hidden&&
+   !byId('order-salad-schedule').hidden&&planSummary.textContent.includes('샐러드 배송 12회'));
+  add();
+  check('샐러드 4주 배송이 반찬 체험 플랜과 함께 담김',
+   days('salad').length===12&&weekdays(days('salad')).join()===Array(4).fill('1,3,5').join()&&days('side').length===2);
+  choose('trial',4);
+  add();
+  check('샐러드 4주차 체험은 월·수·금 3회이며 같은 플랜은 중복 방지',
+   days('salad').join()==='2032-02-23,2032-02-25,2032-02-27'&&byId('add-order-plan').disabled);
+  cartItems.querySelector('[data-remove-plan="salad"]').click();
+  check('플랜 단위로 빼도 다른 종류는 유지',days('salad').length===0&&days('side').length===2);
+  add();
+  menuView('menu');
+  byId('open-mobile-cart').click();
+  check('이번 달 화면에서는 주문을 열 수 없고 장바구니는 유지',cartDock.hidden&&!mobileCart.open&&loadShop().cart.length===16);
+  menuView('order');
+  tab('side');
+  check('돌아오면 반찬 플랜과 샐러드 플랜을 그대로 확인',activeCart().length===16&&
+   planForm.elements.period.value==='trial'&&planForm.elements.week.value==='3'&&!cartDock.hidden);
+
+  const sideDate=days('side')[0];
+  const sideId=menuForDate(sideDate,'side')[0];
+  updateCart(activeCart().filter(item=>item.date!==sideDate||item.id!==sideId),'');
+  check('배송 세트에서 메뉴가 빠지면 예약 불가',byId('open-checkout').disabled);
+  add();
+  check('같은 플랜을 다시 담으면 빠진 메뉴 복구',activeCart().length===16&&!byId('open-checkout').disabled);
+  const basic=cartAmount(activeCart());
+  byId('cart-all-portion').click();
+  check('전체 1.5배 양과 가격이 저장됨',activeCart().every(item=>item.portion===1.5)&&cartAmount(activeCart())===basic*1.5&&
+   loadShop().cart.every(item=>item.portion===1.5));
+  byId('cart-all-portion').click();
+
+  const matchedSide=activeCart().find(item=>item.date===sideDate&&shopProducts.get(item.id).allergens.length);
+  const matched=shopProducts.get(matchedSide.id).allergens[0];
+  const box=[...document.querySelectorAll('#order-allergen-options input')].find(input=>input.value===matched);
+  box.checked=true;box.dispatchEvent(new Event('change',{bubbles:true}));
+  check('알레르기 성분이 달력과 장바구니에 표시',boardDay(sideDate).textContent.includes('⚠')&&cartItems.textContent.includes(matched+' 포함'));
+  byId('open-mobile-cart').click();
+  check('모바일에서 같은 장바구니 열림',mobileCart.open&&mobileCart.contains(cartPanel));
+  byId('open-checkout').click();
+  check('두 플랜을 한 번에 예약',checkout.open&&!mobileCart.open&&byId('checkout-order-summary').textContent.includes(money(basic)));
+  fill();
+  checkoutForm.requestSubmit();
+  const saved=shopState.orders[0];
+  check('예약은 플랜과 배송 목록을 함께 저장',shopState.orders.length===1&&saved.plans.length===2&&saved.items.length===16&&
+   saved.total===basic&&shopState.cart.length===0&&document.body.dataset.currentPage==='history'&&byId('subscriptions').textContent.includes('1주 체험'));
+  const oldRecord={id:'old-sample',customer:'이전 주문',phone:'010-1111-2222',start:sideDate,category:'side',packsPerShipment:2,address:'이전 주소',schedule:[{date:sideDate,products:[sideId]}],total:10000};
+  localStorage.setItem(LEGACY_STORAGE_KEY,JSON.stringify([oldRecord]));
+  legacyOrders=loadLegacyOrders();
+  renderHistory();
+  check('이전 예약도 조회할 수 있음',byId('subscriptions').textContent.includes('이전 정기구독 내역')&&byId('subscriptions').textContent.includes('10,000원'));
+  document.querySelector('[data-delete-legacy]').click();
+  byId('confirm-delete').click();
+  check('이전 내역 삭제가 새 플랜 예약에 영향 없음',legacyOrders.length===0&&shopState.orders.length===1);
+
+  navigateTo('order');
+  tab('side');
+  choose('trial',1,'monday');
+  add();
+  navigateTo('history');
+  document.querySelector('[data-edit-order]').click();
+  check('기존 예약 수정 중 개인 장바구니 분리',editSession.id===saved.id&&activeCart().length===16&&shopState.cart.length===5);
+  byId('cancel-order-edit').click();
+  check('수정 취소가 예약과 개인 장바구니를 보존',!editSession&&shopState.orders[0].id===saved.id&&shopState.cart.length===5);
+  navigateTo('order');
+  byId('open-checkout').click();
+  fill();
+  testTime='2032-02-01T00:00:00+09:00';
+  checkoutForm.requestSubmit();
+  check('월초 마감 후 예약 저장 차단',shopState.orders.length===1&&byId('checkout-error').textContent.includes('2월 15일'));
+  refreshReservationPeriod();
+  check('접수가 끝난 장바구니만 정리',!checkout.open&&loadShop().cart.length===0&&loadShop().orders[0].id===saved.id);
+
+  testTime='2032-02-15T00:00:00+09:00';
+  refreshReservationPeriod();
+  const customDate='2032-03-01';
+  const customId='qa-menu';
+  updateMenuPlan(plan=>{
+   plan.items.push({id:customId,category:'side',name:'제철 반찬 <샘플>',price:6300});
+   plan.months['2032-03']={[customDate]:{side:[customId]}};
+  });
+  tab('side');
+  choose('regular',1,'monday');
+  check('관리자 편성 메뉴가 표시되고 미편성 회차가 있는 플랜은 차단',
+   boardDay(customDate).textContent.includes('제철 반찬 <샘플>')&&boardDay(customDate).textContent.includes('6,300원')&&
+   planSummary.textContent.includes('3회 식단이 준비 중')&&byId('add-order-plan').disabled);
+  choose('trial',1,'monday');
+  add();
+  byId('open-checkout').click();
+  fill();
+  updateMenuPlan(plan=>{plan.items.find(item=>item.id===customId).price=7100;});
+  check('가격이 바뀌면 배송 정보 창을 닫고 새 금액 표시',!checkout.open&&cartAmount(activeCart())===7100);
+  byId('open-checkout').click();
+  fill();
+  checkoutForm.requestSubmit();
+  const customOrder=shopState.orders[0];
+  check('직접 편성한 메뉴로 체험 플랜 예약',customOrder.items[0].id===customId&&customOrder.total===7100&&customOrder.plans[0].period==='trial');
+  updateMenuPlan(plan=>Object.assign(plan.items.find(item=>item.id===customId),{name:'새 반찬 이름',price:7600}));
+  document.querySelector('[data-edit-order="'+customOrder.id+'"]').click();
+  byId('open-checkout').click();
+  fill();
+  checkoutForm.requestSubmit();
+  check('기존 예약에 담긴 이름과 가격 보존',shopState.orders[0].id===customOrder.id&&
+   shopState.orders[0].total===7100&&shopState.orders[0].items[0].name==='제철 반찬 <샘플>');
+
+  const feb=orderWindow(time('2028-01-15T00:00:00+09:00'));
+  const febPlan=planDates(feb,'side',{period:'regular',week:1,schedule:'twice'});
+  check('월 중간 요일에 시작하는 달도 첫 28일에 정확히 8회',
+   febPlan.length===8&&febPlan[0]==='2028-02-03'&&febPlan.at(-1)==='2028-02-28');
+  const december=orderWindow(time('2026-12-31T23:59:59+09:00'));
+  const january=orderWindow(time('2027-01-01T00:00:00+09:00'));
+  check('서울 기준 연말과 연초 접수 경계',december.isOpen&&december.firstDay==='2027-01-01'&&
+   december.lastDay==='2027-01-31'&&!january.isOpen&&january.firstDay==='2027-02-01');
+  window.Date=RealDate;
+  check('JS 오류 없음',qaErrors.length===0);
+ }catch(error){
+  checks.push({name:String(error),ok:false,stack:error.stack});
+ }
+ const output=document.createElement('pre');
+ output.id='qa-result';
+ output.textContent=JSON.stringify(checks);
+ document.body.replaceChildren(output);
 });'''
 run((app/'index.html').read_text(encoding='utf-8'),probe)
 for case in ['success','empty','failure','unknown','custom']:
@@ -250,7 +228,7 @@ for case in ['success','empty','failure','unknown','custom']:
     mock="window.qaRequest='';window.fetch=async(url)=>{qaRequest=url;return {ok:true,json:async()=>("+json.dumps(payload)+")}};"
     if case=='failure':mock="window.fetch=async()=>({ok:false,status:429});"
     if case=='custom':mock+="localStorage.setItem('plating.menu-plan.v1',JSON.stringify({items:[{id:'qa-menu',name:'새 반찬 <샘플>',price:7100,category:'side'}],months:{}}));"
-    source=(app/'detail.html').read_text(encoding='utf-8').replace('<script defer src="products.js?v=9">','<script>'+mock+'</script><script defer src="products.js?v=9">')
+    source=(app/'detail.html').read_text(encoding='utf-8').replace('<script defer src="products.js?v=10">','<script>'+mock+'</script><script defer src="products.js?v=10">')
     probe="""document.addEventListener('DOMContentLoaded',()=>setTimeout(()=>{const checks=[];const check=(name,ok)=>checks.push({name,ok:!!ok});try{const kind='CASE';
 if(kind==='success'){check('USDA URL과 DEMO_KEY',qaRequest.includes('api.nal.usda.gov/fdc/v1/foods/search?')&&qaRequest.includes('api_key=DEMO_KEY'));check('USDA JSON 표시',document.querySelectorAll('.api-card').length===1);check('0값과 단위 변환',document.querySelector('.api-card').textContent.includes('0 g')&&document.querySelector('.api-card').textContent.includes('200 mg'));check('누락값 미제공',document.querySelector('.api-card').textContent.includes('미제공'));}
 if(kind==='empty')check('빈 결과',document.querySelector('#api-status').textContent.includes('검색 결과가 없습니다'));
@@ -396,7 +374,7 @@ document.addEventListener('DOMContentLoaded',()=>{
   const cell=date=>planPanel.querySelector(`[data-menu-date="${date}"]`);
   const dates=[...planPanel.querySelectorAll('[data-menu-date]')].map(item=>item.dataset.menuDate);
   check('식단 편성 탭에 다음 달 평일 달력 표시',!planPanel.hidden&&prepPanel.hidden&&deliveryPanel.hidden&&
-   dates.length>19&&dates.every(isDeliveryDate));
+   dates.length===8&&dates.every(date=>isDeliveryDate(date,'side')));
   editor.elements.name.value='새 반찬 <샘플>';
   editor.elements.price.value='3900';
   editor.requestSubmit();

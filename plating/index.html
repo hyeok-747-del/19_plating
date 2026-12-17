@@ -5,16 +5,16 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta
       name="description"
-      content="용계역 푸르지오 아츠베르 1·2단지에 아침 배송하는 플레팅 샐러드와 마른반찬 월간 식단 사전예약"
+      content="용계역 푸르지오 아츠베르 1·2단지에 아침 배송하는 플레팅 국·반찬과 샐러드 정기배송"
     />
     <title>PLATING · 매일의 건강을 플레이팅하다</title>
     <link rel="stylesheet" href="style.css?v=7" />
-    <link rel="stylesheet" href="order.css?v=18" />
-    <script defer src="products.js?v=9"></script>
+    <link rel="stylesheet" href="order.css?v=19" />
+    <script defer src="products.js?v=10"></script>
     <script defer src="menu-data.js"></script>
-    <script defer src="menu-store.js?v=1"></script>
+    <script defer src="menu-store.js?v=2"></script>
     <script defer src="delivery-config.js"></script>
-    <script defer src="order.js?v=17"></script>
+    <script defer src="order.js?v=18"></script>
     <script defer src="views.js?v=10"></script>
   </head>
   <body>
@@ -41,7 +41,7 @@
           <h1>가까운 곳부터,<br /><em>신선한 아침</em>을.</h1>
           <p class="hero-description">
             아츠베르 1·2단지에만 배달해 배송비와 배송 인건비를 줄였습니다. 아낀
-            비용으로 좋은 식재료를 쓰고, 샐러드와 마른반찬을 부담 없는 가격에
+            비용으로 좋은 식재료를 쓰고, 샐러드와 국·반찬을 부담 없는 가격에
             전해드려요.
           </p>
           <a class="button" href="index.html?page=order"
@@ -131,8 +131,8 @@
       >
         <div class="section-heading">
           <div>
-            <h2 id="home-sides-title">밥상에 바로 곁들이는 마른반찬</h2>
-            <p>반찬만 예약하거나 샐러드와 함께 받아보세요.</p>
+            <h2 id="home-sides-title">국과 반찬을 한 상으로</h2>
+            <p>국 1종, 메인반찬 2종, 밑반찬 2종으로 구성한 식단을 만나보세요.</p>
           </div>
           <a class="secondary" href="index.html?page=menu">월간 식단 보기 ↗</a>
         </div>
@@ -170,42 +170,47 @@
                 <button type="button" data-order-category="side" aria-pressed="true">반찬</button>
                 <button type="button" data-order-category="salad" aria-pressed="false">샐러드</button>
               </div>
-              <details id="order-plan" class="order-plan" hidden>
-                <summary>여러 날 한 번에 담기</summary>
+              <section id="order-plan" class="order-plan" aria-labelledby="order-plan-title" hidden>
+                <h3 id="order-plan-title">배송 플랜</h3>
                 <form id="order-plan-form">
-                  <label class="order-plan-start">
-                    기간
-                    <select name="period">
-                      <option value="month">한 달</option>
-                      <option value="two-weeks">2주</option>
-                    </select>
-                  </label>
-                  <label id="order-plan-start" class="order-plan-start" hidden>
-                    시작 주
-                    <select id="order-plan-week" name="week"></select>
-                  </label>
                   <fieldset>
-                    <legend>매주 받는 요일</legend>
-                    <div class="order-plan-weekdays">
-                      <label><input name="weekday" type="checkbox" value="1" checked /> 월</label>
-                      <label><input name="weekday" type="checkbox" value="2" /> 화</label>
-                      <label><input name="weekday" type="checkbox" value="3" checked /> 수</label>
-                      <label><input name="weekday" type="checkbox" value="4" /> 목</label>
-                      <label><input name="weekday" type="checkbox" value="5" checked /> 금</label>
+                    <legend class="sr-only">플랜 종류</legend>
+                    <div class="order-plan-options">
+                      <label><input name="period" type="radio" value="regular" checked /> 4주 정기배송</label>
+                      <label><input name="period" type="radio" value="trial" /> 1주 체험</label>
                     </div>
                   </fieldset>
+                  <label id="order-plan-start" class="order-plan-field" hidden>
+                    받을 주차
+                    <select name="week">
+                      <option value="1">1주차 · 1~7일</option>
+                      <option value="2">2주차 · 8~14일</option>
+                      <option value="3">3주차 · 15~21일</option>
+                      <option value="4">4주차 · 22~28일</option>
+                    </select>
+                  </label>
+                  <label id="order-side-schedule" class="order-plan-field">
+                    매주 받을 요일
+                    <select name="schedule">
+                      <option value="twice">주 2회 · 월·목</option>
+                      <option value="monday">주 1회 · 월요일</option>
+                      <option value="thursday">주 1회 · 목요일</option>
+                    </select>
+                  </label>
+                  <p id="order-salad-schedule" class="small" hidden>매주 월·수·금 배송</p>
                   <p id="order-plan-summary" role="status" tabindex="-1"></p>
+                  <details id="order-plan-deliveries" class="order-plan-deliveries" hidden>
+                    <summary>배송 날짜 확인</summary>
+                    <p id="order-plan-date-list"></p>
+                  </details>
                   <button id="add-order-plan" class="button" type="submit" disabled>
-                    장바구니에 담기
+                    플랜 담기
                   </button>
                 </form>
-              </details>
+              </section>
               <div id="order-calendar-board">
                 <div class="calendar-context">
                   <p id="order-calendar-hint"></p>
-                  <button type="button" id="jump-order-dates" class="text-button" hidden>
-                    담을 수 있는 날짜로 ↓
-                  </button>
                 </div>
                 <div class="order-weekdays" aria-hidden="true">
                   <span>월</span><span>화</span><span>수</span><span>목</span
