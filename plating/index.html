@@ -15,7 +15,7 @@
     <script defer src="menu-store.js?v=2"></script>
     <script defer src="delivery-config.js?v=2"></script>
     <script defer src="profile.js"></script>
-    <script defer src="order.js?v=24"></script>
+    <script defer src="order.js?v=25"></script>
     <script defer src="views.js?v=14"></script>
   </head>
   <body>
@@ -175,29 +175,32 @@
                   <fieldset>
                     <legend class="sr-only">플랜 종류</legend>
                     <div class="order-plan-options">
-                      <label><input name="period" type="radio" value="regular" checked /> 4주 정기배송 <span id="order-plan-offer" class="order-plan-offer">정기배송 할인</span></label>
+                      <label><input name="period" type="radio" value="regular" /> 4주 정기배송 <span id="order-plan-offer" class="order-plan-offer">정기배송 할인</span></label>
                       <label><input name="period" type="radio" value="trial" /> 1주 체험</label>
                     </div>
                   </fieldset>
                   <label id="order-plan-start" class="order-plan-field" hidden>
                     받을 주차
                     <select name="week">
+                      <option value="" disabled selected>주차를 선택해 주세요</option>
                       <option value="1">1주차 · 1~7일</option>
                       <option value="2">2주차 · 8~14일</option>
                       <option value="3">3주차 · 15~21일</option>
                       <option value="4">4주차 · 22~28일</option>
                     </select>
                   </label>
-                  <label id="order-side-frequency" class="order-plan-field">
+                  <label id="order-side-frequency" class="order-plan-field" hidden>
                     매주 받는 횟수
                     <select name="frequency">
+                      <option value="" disabled selected>횟수를 선택해 주세요</option>
                       <option value="once">주 1회 · 10% 할인</option>
-                      <option value="twice" selected>주 2회 · 15% 할인</option>
+                      <option value="twice">주 2회 · 15% 할인</option>
                     </select>
                   </label>
                   <label id="order-side-weekday" class="order-plan-field" hidden>
                     매주 받는 요일
                     <select name="weekday">
+                      <option value="" disabled selected>요일을 선택해 주세요</option>
                       <option value="monday">월요일</option>
                       <option value="thursday">목요일</option>
                     </select>
@@ -208,9 +211,6 @@
                     <summary>배송 날짜 확인</summary>
                     <p id="order-plan-date-list"></p>
                   </details>
-                  <button id="add-order-plan" class="button" type="submit" disabled>
-                    플랜 담기
-                  </button>
                 </form>
               </section>
               <div id="order-calendar-board">

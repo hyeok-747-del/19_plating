@@ -32,14 +32,20 @@ document.addEventListener('DOMContentLoaded',async()=>{
  const time=value=>new RealDate(value);
  const days=category=>[...new Set(categoryItems(activeCart(),category).map(item=>item.date))].sort();
  const weekdays=dates=>dates.map(date=>new Date(date+'T00:00:00Z').getUTCDay());
- const choose=(period,week,schedule='twice')=>{
-  planForm.elements.period.value=period;
-  planForm.elements.week.value=String(week);
-  planForm.elements.frequency.value=schedule==='twice'?'twice':'once';
-  if(schedule!=='twice')planForm.elements.weekday.value=schedule;
-  planForm.dispatchEvent(new Event('change',{bubbles:true}));
+ const choosePeriod=period=>planForm.querySelector('[name="period"][value="'+period+'"]').click();
+ const select=(field,value)=>{
+  const input=planForm.elements[field];
+  input.value=String(value);
+  input.dispatchEvent(new Event('change',{bubbles:true}));
  };
- const add=()=>planForm.requestSubmit();
+ const choose=(period,week,schedule='twice')=>{
+  choosePeriod(period);
+  if(period==='trial')select('week',week);
+  else if(orderCategory==='side'){
+   select('frequency',schedule==='twice'?'twice':'once');
+   if(schedule!=='twice')select('weekday',schedule);
+  }
+ };
  const fill=()=>{
   checkoutForm.elements.customer.value='예약 고객';
   checkoutForm.elements.phone.value='010-1234-5678';
@@ -86,14 +92,18 @@ document.addEventListener('DOMContentLoaded',async()=>{
   check('반찬 예시 식단에 국과 메인 메뉴 포함',
    menuForDate('2032-02-02','side').some(id=>shopProducts.get(id).name.endsWith('국')||shopProducts.get(id).name.endsWith('곰탕'))&&
    menuForDate('2032-02-02','side').some(id=>['pork-mushroom-bulgogi','boneless-braised-chicken','tomato-meatballs','braised-mackerel-radish','vegetable-japchae'].includes(id)));
-  check('달력 날짜는 조회용이고 플랜만 담을 수 있음',
-   !orderDays.querySelector('button')&&planForm.elements.period.length===2&&planSummary.textContent.includes('반찬 배송 8회'));
+  check('달력과 함께 플랜을 미선택 상태로 표시',
+   !orderDays.querySelector('button')&&planForm.elements.period.value===''&&byId('order-side-frequency').hidden&&
+   !orderDays.querySelector('.order-day-preview,.order-day-selected')&&activeCart().length===0);
+  choosePeriod('regular');
+  check('반찬 4주 플랜은 횟수 선택을 기다림',
+   !byId('order-side-frequency').hidden&&planForm.elements.frequency.value===''&&activeCart().length===0);
+  select('frequency','twice');
   check('반찬 4주 혜택과 주2회 할인 금액을 표시하고 요일 선택은 숨김',
    byId('order-plan-offer').textContent==='정기배송 할인'&&!byId('order-side-frequency').hidden&&
    byId('order-side-weekday').hidden&&planSummary.querySelector('.order-price-saving').textContent.includes('15%'));
 
-  add();
-  check('반찬 4주 주2회는 월·목 8회',
+  check('반찬 4주 주2회 선택 시 월·목 8회 자동으로 담김',
    days('side').length===8&&weekdays(days('side')).join()===Array(4).fill('1,4').join()&&activeCart().length===40);
   const sideTwiceRegular=cartAmount(activeCart());
   const sideTwiceDiscount=Math.round(sideTwiceRegular*0.15);
@@ -104,40 +114,41 @@ document.addEventListener('DOMContentLoaded',async()=>{
   const first=days('side')[0];
   const mainId=menuForDate(first,'side')[1];
   portion(first,mainId).click();
-  choose('regular',1,'monday');
+  select('frequency','once');
+  check('주 1회는 요일 선택을 기다림',planForm.elements.weekday.value===''&&days('side').length===8);
+  select('weekday','monday');
   check('주1회에서만 월요일과 목요일 선택 및 10% 할인 표시',
-   !byId('order-side-weekday').hidden&&[...planForm.elements.weekday.options].map(option=>option.value).join()==='monday,thursday'&&
+   !byId('order-side-weekday').hidden&&[...planForm.elements.weekday.options].map(option=>option.value).join()===',monday,thursday'&&
    planSummary.querySelector('.order-price-saving').textContent.includes('10%'));
-  add();
   check('주1회 월요일을 고르면 4회로 바뀌고 기존에 담은 양은 유지',
    days('side').length===4&&weekdays(days('side')).every(day=>day===1)&&
    activeCart().find(item=>item.date===first&&item.id===mainId).portion===1.5);
   choose('regular',1,'thursday');
-  add();
   check('주1회는 목요일 4회도 선택 가능',days('side').length===4&&weekdays(days('side')).every(day=>day===4));
-  choose('trial',3,'thursday');
-  add();
+  choosePeriod('trial');
+  check('체험 플랜은 주차 선택을 기다림',planForm.elements.week.value===''&&days('side').length===4);
+  select('week',3);
   check('반찬 체험은 주차만 고르고 월·목 2회 정가 배송',
    days('side').join()==='2032-02-16,2032-02-19'&&!byId('order-plan-start').hidden&&
    byId('order-side-frequency').hidden&&byId('order-side-weekday').hidden&&
    byId('order-plan-cadence').textContent.includes('월·목')&&!planSummary.querySelector('.order-price-saving'));
 
   tab('salad');
+  check('샐러드 플랜도 처음에는 선택되지 않음',planForm.elements.period.value===''&&days('salad').length===0);
+  choosePeriod('regular');
   check('샐러드 4주 플랜은 월·수·금 12회이며 15% 할인',
    byId('order-side-frequency').hidden&&byId('order-side-weekday').hidden&&byId('order-plan-offer').textContent==='정기배송 할인'&&
    byId('order-plan-cadence').textContent.includes('월·수·금')&&planSummary.textContent.includes('샐러드 배송 12회')&&
    planSummary.querySelector('.order-price-saving').textContent.includes('15%'));
-  add();
   check('샐러드 4주 배송이 반찬 체험 플랜과 함께 담김',
    days('salad').length===12&&weekdays(days('salad')).join()===Array(4).fill('1,3,5').join()&&days('side').length===2);
   choose('trial',4);
-  add();
   check('샐러드 4주차 체험은 월·수·금 3회이며 같은 플랜은 중복 방지',
-   days('salad').join()==='2032-02-23,2032-02-25,2032-02-27'&&byId('add-order-plan').disabled&&
+   days('salad').join()==='2032-02-23,2032-02-25,2032-02-27'&&categoryItems(activeCart(),'salad').length===6&&
    !byId('order-plan-start').hidden&&!planSummary.querySelector('.order-price-saving'));
   cartItems.querySelector('[data-remove-plan="salad"]').click();
-  check('플랜 단위로 빼도 다른 종류는 유지',days('salad').length===0&&days('side').length===2);
-  add();
+  check('플랜을 빼면 해당 종류 선택이 초기화',days('salad').length===0&&days('side').length===2&&planForm.elements.period.value==='');
+  choose('trial',4);
   menuView('menu');
   byId('open-mobile-cart').click();
   check('이번 달 화면에서는 주문을 열 수 없고 장바구니는 유지',cartDock.hidden&&!mobileCart.open&&loadShop().cart.length===16);
@@ -150,7 +161,7 @@ document.addEventListener('DOMContentLoaded',async()=>{
   const sideId=menuForDate(sideDate,'side')[0];
   updateCart(activeCart().filter(item=>item.date!==sideDate||item.id!==sideId),'');
   check('배송 세트에서 메뉴가 빠지면 예약 불가',byId('open-checkout').disabled);
-  add();
+  choosePeriod('trial');
   check('같은 플랜을 다시 담으면 빠진 메뉴 복구',activeCart().length===16&&!byId('open-checkout').disabled);
   const basic=cartAmount(activeCart());
   const large=activeCart().reduce((sum,item)=>sum+Math.round(shopProducts.get(item.id).price*1.3),0);
@@ -187,7 +198,6 @@ document.addEventListener('DOMContentLoaded',async()=>{
   navigateTo('order');
   tab('side');
   choose('trial',1,'monday');
-  add();
   navigateTo('history');
   document.querySelector('[data-edit-order]').click();
   check('기존 예약 수정 중 개인 장바구니 분리',editSession.id===saved.id&&activeCart().length===16&&shopState.cart.length===10);
@@ -214,9 +224,8 @@ document.addEventListener('DOMContentLoaded',async()=>{
   choose('regular',1,'monday');
   check('관리자 편성 메뉴가 표시되고 미편성 회차가 있는 플랜은 차단',
    boardDay(customDate).textContent.includes('제철 반찬 <샘플>')&&boardDay(customDate).textContent.includes('6,300원')&&
-   planSummary.textContent.includes('3회 식단이 준비 중')&&byId('add-order-plan').disabled);
+   planSummary.textContent.includes('3회 식단이 준비 중')&&activeCart().length===0&&byId('open-checkout').disabled);
   choose('trial',1,'monday');
-  add();
   byId('open-checkout').click();
   fill();
   updateMenuPlan(plan=>{plan.items.find(item=>item.id===customId).price=7100;});
@@ -245,10 +254,8 @@ document.addEventListener('DOMContentLoaded',async()=>{
   navigateTo('order');
   tab('side');
   choose('regular',1,'monday');
-  add();
   tab('salad');
   choose('regular',1);
-  add();
   const oddPriceItem=categoryItems(activeCart(),'salad')[0];
   const product=shopProducts.get(oddPriceItem.id);
   updateMenuPlan(plan=>plan.items.push({id:product.id,category:'salad',name:product.name,price:product.price+1}));
@@ -300,7 +307,6 @@ document.addEventListener('DOMContentLoaded',async()=>{
   menuView('order');
   tab('side');
   choose('trial',1);
-  add();
   byId('open-checkout').click();
   check('새 예약에 가입 정보 자동 입력',checkout.open&&
    DELIVERY_CONTACT_FIELDS.every(name=>checkoutForm.elements[name].value===profileContact[name]));

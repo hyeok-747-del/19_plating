@@ -189,9 +189,13 @@ function cartPlan(items,category,range){
  return expected.length===dates.length&&expected.every((date,index)=>date===dates[index])?{category,...choice,dates}:null;
 }
 
+function emptyPlanChoice(){
+ return {period:'',week:0,schedule:''};
+}
+
 function choicesForCart(items,range){
  return Object.fromEntries(ORDER_CATEGORIES.map(category=>[
-  category,cartPlan(items,category,range)??{period:'regular',week:1,schedule:'twice'}
+  category,cartPlan(items,category,range)??emptyPlanChoice()
  ]));
 }
 
@@ -269,7 +273,10 @@ function pricedReservationItems(groups){
 
 function planPreview(range){
  const choice = planChoices[orderCategory];
- const plan = {...choice,category:orderCategory,schedule:choice.period==='trial'?'twice':choice.schedule};
+ const trial = choice.period==='trial';
+ const fixedSchedule = trial||orderCategory==='salad';
+ if(!choice.period||(trial&&!choice.week)||(!fixedSchedule&&(!choice.schedule||choice.schedule==='once')))return null;
+ const plan = {...choice,category:orderCategory,schedule:fixedSchedule?'twice':choice.schedule};
  const dates = planDates(range,orderCategory,plan);
  const current = new Map(categoryItems(activeCart(),orderCategory).map(item=>[cartKey(item.date,item.id),item]));
  const missing = [];
@@ -279,35 +286,36 @@ function planPreview(range){
   return menu.map(id=>current.get(cartKey(date,id))??{id,date,portion:1});
  });
  const unchanged = items.length===current.size&&items.every(item=>current.has(cartKey(item.date,item.id)));
- return {dates,items,missing,unchanged,replacing:current.size>0,pricing:pricePlan(items,{...plan,dates})};
+ return {dates,items,missing,unchanged,pricing:pricePlan(items,{...plan,dates})};
 }
 
 function renderPlan(preview){
  const {period,week,schedule} = planChoices[orderCategory];
  const trial = period==='trial';
  const side = orderCategory==='side';
- const once = schedule!=='twice';
- planForm.elements.period.value=period;
- planForm.elements.week.value=String(week);
- planForm.elements.frequency.value=once?'once':'twice';
- if(once)planForm.elements.weekday.value=schedule;
+ const once = !!schedule&&schedule!=='twice';
+ for(const option of planForm.elements.period)option.checked=option.value===period;
+ planForm.elements.week.value=week?String(week):'';
+ planForm.elements.frequency.value=once?'once':schedule;
+ planForm.elements.weekday.value=once&&schedule!=='once'?schedule:'';
  byId('order-plan-start').hidden=!trial;
- byId('order-side-frequency').hidden=!side||trial;
- byId('order-side-weekday').hidden=!side||trial||!once;
+ byId('order-side-frequency').hidden=!side||period!=='regular';
+ byId('order-side-weekday').hidden=!side||period!=='regular'||!once;
  const cadence = byId('order-plan-cadence');
- cadence.hidden=side&&!trial&&once;
+ cadence.hidden=!period||(side&&!trial&&schedule!=='twice');
  const weekdayNames = planWeekdays(orderCategory,trial?'twice':schedule).map(day=>DELIVERY_DAY_NAMES[day]).join('·');
  cadence.textContent=trial?`선택한 주 ${weekdayNames} 배송`:`매주 ${weekdayNames} 배송`;
- byId('order-plan-deliveries').hidden=!preview.dates.length;
+ byId('order-plan-deliveries').hidden=!preview;
+ if(!preview){
+  planSummary.textContent='선택을 마치면 장바구니에 자동으로 담겨요.';
+  return;
+ }
  byId('order-plan-date-list').textContent=preview.dates.map(date=>
   `${formatDay(date)}${preview.missing.includes(date)?' 식단 준비 중':''}`).join(' · ');
 
  const description = `${SUBSCRIPTION_NAMES[orderCategory]} 배송 ${preview.dates.length}회`;
  if(preview.missing.length)planSummary.textContent=`배송 ${preview.dates.length}회 중 ${preview.missing.length}회 식단이 준비 중이에요.`;
- else planSummary.innerHTML=`<p>${description}${preview.unchanged?' · 담김':''}</p>${pricingBreakdown(preview.pricing,true)}`;
- const button = byId('add-order-plan');
- button.textContent=preview.replacing?'플랜 변경':'플랜 담기';
- button.disabled=!preview.items.length||preview.missing.length>0||preview.unchanged;
+ else planSummary.innerHTML=`<p>${description}${preview.unchanged?' · 장바구니에 담김':''}</p>${pricingBreakdown(preview.pricing,true)}`;
 }
 
 function hasPartialDate(items){
@@ -409,7 +417,7 @@ function renderCalendar(range=orderWindow()){
  }
 
  orderDays.innerHTML = markup.join('');
- if(preview){
+ if(canBook){
   if(monthMenus.size){
    byId('order-catalog-details').hidden = false;
    renderCatalog(monthMenus);
@@ -505,21 +513,30 @@ document.querySelectorAll('[data-order-category]').forEach(button=>{
 
 planForm.addEventListener('change',()=>{
  const {period,week,frequency,weekday} = planForm.elements;
- const schedule = orderCategory==='side'&&frequency.value==='once'?weekday.value:'twice';
- planChoices[orderCategory] = {period:period.value,week:Number(week.value),schedule};
- renderCalendar();
+ const schedule = frequency.value==='once'?weekday.value||'once':frequency.value;
+ const changedPeriod = period.value!==planChoices[orderCategory].period;
+ planChoices[orderCategory] = changedPeriod?{...emptyPlanChoice(),period:period.value}:
+  {period:period.value,week:Number(week.value),schedule};
+ applyPlanChoice();
 });
-planForm.addEventListener('submit',event=>{
- event.preventDefault();
+planForm.addEventListener('click',event=>{
+ const input = event.target;
+ if(input.name==='period'&&input.value===planChoices[orderCategory].period)applyPlanChoice();
+});
+planForm.addEventListener('submit',event=>event.preventDefault());
+
+function applyPlanChoice(){
  refreshMenuPlan();
  const range = orderWindow();
  if(!canChangeReservation(range))return;
  const preview = planPreview(range);
- if(!preview.items.length||preview.missing.length||preview.unchanged)return;
+ if(!preview||!preview.items.length||preview.missing.length||preview.unchanged){
+  renderCalendar(range);
+  return;
+ }
  const others = cleanCart(activeCart(),range).filter(item=>shopProducts.get(item.id).category!==orderCategory);
  updateCart(others.concat(preview.items),`${SUBSCRIPTION_NAMES[orderCategory]} ${preview.dates.length}회 배송 플랜을 담았습니다.`);
- planSummary.focus({preventScroll:true});
-});
+}
 
 byId('cart-all-portion').addEventListener('click',()=>{
  const items = cleanCart(activeCart());
@@ -529,6 +546,7 @@ byId('cart-all-portion').addEventListener('click',()=>{
 
 byId('clear-cart').addEventListener('click',()=>{
  if(!activeCart().length)return;
+ planChoices=choicesForCart([],orderWindow());
  updateCart([],'장바구니를 모두 비웠습니다.');
 });
 
@@ -536,6 +554,7 @@ cartItems.addEventListener('click',event=>{
  const button = event.target.closest('[data-portion],[data-remove-plan]');
  if(!button)return;
  const {portion:key,removePlan} = button.dataset;
+ if(removePlan)planChoices[removePlan]=emptyPlanChoice();
  const items = cleanCart(activeCart());
  const matches = item=>cartKey(item.date,item.id)===key;
  const next = button.dataset.portion
@@ -656,6 +675,7 @@ checkoutForm.addEventListener('submit',event=>{
  else{
   checkoutForm.reset();
   checkoutProfile=null;
+  planChoices=choicesForCart([],range);
  }
  renderOrder();
  renderHistory();
