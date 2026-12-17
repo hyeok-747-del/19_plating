@@ -119,6 +119,37 @@
 .order-weekdays, .order-days { display: grid; grid-template-columns: repeat(7,minmax(0,1fr)); gap: .4rem; }
 .order-weekdays { margin-bottom: .45rem; }
 .order-days { grid-auto-rows: 1fr; }
+.order-days-trial { grid-template-rows: repeat(4, auto 1fr); }
+.order-trial-week {
+ display: grid;
+ grid-column: 1 / -1;
+ grid-row: span 2;
+ grid-template-columns: subgrid;
+ grid-template-rows: subgrid;
+ border-radius: 9px;
+ box-shadow: 0 0 0 1px var(--order-line);
+}
+.order-trial-week:has(button:not(:disabled)) { cursor: pointer; }
+.order-trial-week-selected { outline: 2px solid var(--order-accent); outline-offset: 1px; }
+.order-trial-week-button {
+ grid-column: 1 / -1;
+ display: flex;
+ min-height: 44px;
+ align-items: center;
+ justify-content: space-between;
+ gap: .45rem;
+ padding: .45rem .7rem;
+ border: 0;
+ border-radius: 8px 8px 0 0;
+ background: var(--order-pale);
+ color: var(--order-ink);
+ font-weight: 700;
+ text-align: left;
+}
+.order-trial-week-button small { margin-left: .3rem; font-weight: 500; }
+.order-trial-week:hover .order-trial-week-button:not(:disabled),
+.order-trial-week-selected .order-trial-week-button { background: #dcebdd; }
+.order-trial-week-button:disabled { opacity: 1; color: #536055; background: #f6f6f2; }
 .order-weekdays span {
  background: #edf1e7;
  border-radius: 5px;
@@ -359,6 +390,8 @@
  .order-page { padding-top: 24px; }
  .order-weekdays, .order-day-gap { display: none; }
  .order-days { grid-template-columns: repeat(2,minmax(0,1fr)); }
+ .order-days-trial { grid-template-rows: repeat(4, auto 1fr 1fr 1fr 1fr); }
+ .order-trial-week { grid-row: span 5; }
  .order-day-content time strong { display: none; }
  .order-day-content time span { display: inline; font-size: .79rem; font-weight: 650; }
  .calendar-item { min-height: 38px; }

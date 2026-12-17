@@ -290,15 +290,13 @@ function planPreview(range){
 }
 
 function renderPlan(preview){
- const {period,week,schedule} = planChoices[orderCategory];
+ const {period,schedule} = planChoices[orderCategory];
  const trial = period==='trial';
  const side = orderCategory==='side';
  const once = !!schedule&&schedule!=='twice';
  for(const option of planForm.elements.period)option.checked=option.value===period;
- planForm.elements.week.value=week?String(week):'';
  planForm.elements.frequency.value=once?'once':schedule;
  planForm.elements.weekday.value=once&&schedule!=='once'?schedule:'';
- byId('order-plan-start').hidden=!trial;
  byId('order-side-frequency').hidden=!side||period!=='regular';
  byId('order-side-weekday').hidden=!side||period!=='regular'||!once;
  const cadence = byId('order-plan-cadence');
@@ -307,7 +305,7 @@ function renderPlan(preview){
  cadence.textContent=trial?`선택한 주 ${weekdayNames} 배송`:`매주 ${weekdayNames} 배송`;
  byId('order-plan-deliveries').hidden=!preview;
  if(!preview){
-  planSummary.textContent='선택을 마치면 장바구니에 자동으로 담겨요.';
+  planSummary.textContent=trial?'달력에서 받을 주차를 눌러 주세요.':'선택을 마치면 장바구니에 자동으로 담겨요.';
   return;
  }
  byId('order-plan-date-list').textContent=preview.dates.map(date=>
@@ -374,10 +372,16 @@ function renderCalendar(range=orderWindow()){
  const year = displayedMonth.getUTCFullYear();
  const month = displayedMonth.getUTCMonth();
  const selected = new Set(canBook?categoryItems(activeCart(),orderCategory).map(item=>item.date):[]);
+ const choice = planChoices[orderCategory];
+ const choosingWeek = canBook&&choice.period==='trial';
  const preview = canBook?planPreview(range):null;
  const planned = new Set(preview?.dates);
  const leadingDays = (displayedMonth.getUTCDay()+6)%7;
- const markup = ['<span class="order-day-gap" aria-hidden="true"></span>'.repeat(leadingDays)];
+ const firstWeekday = choosingWeek?displayedMonth.getUTCDay():1;
+ byId('order-weekdays').innerHTML = DELIVERY_DAY_NAMES.map((_,index)=>
+  `<span>${DELIVERY_DAY_NAMES[(firstWeekday+index)%7]}</span>`).join('');
+ orderDays.classList.toggle('order-days-trial',choosingWeek);
+ const markup = [];
  const length = new Date(Date.UTC(year,month+1,0)).getUTCDate();
  const monthMenus = new Set();
 
@@ -416,7 +420,25 @@ function renderCalendar(range=orderWindow()){
   </article>`);
  }
 
- orderDays.innerHTML = markup.join('');
+ if(choosingWeek){
+  const weeks = Array.from({length:PLAN_WEEK_COUNT},(_,index)=>{
+   const week = index+1;
+   const offset = index*7;
+   const dates = planDates(range,orderCategory,{period:'trial',week,schedule:'twice'});
+   const available = dates.every(date=>menuForDate(date,orderCategory).length);
+   const chosen = available&&choice.week===week;
+   return `<section class="order-trial-week${chosen?' order-trial-week-selected':''}" data-trial-week="${week}">
+    <button type="button" class="order-trial-week-button" aria-pressed="${chosen}"${available?'':' disabled'}>
+     <span>${week}주차 <small>${offset+1}~${offset+7}일</small></span>
+     ${chosen?'<span aria-hidden="true">✓ 선택됨</span>':available?'':'<span>식단 준비 중</span>'}
+    </button>
+    ${markup.slice(offset,offset+7).join('')}
+   </section>`;
+  });
+  orderDays.innerHTML = weeks.join('')+markup.slice(PLAN_DAY_COUNT).join('');
+ }else{
+  orderDays.innerHTML = '<span class="order-day-gap" aria-hidden="true"></span>'.repeat(leadingDays)+markup.join('');
+ }
  if(canBook){
   if(monthMenus.size){
    byId('order-catalog-details').hidden = false;
@@ -512,11 +534,10 @@ document.querySelectorAll('[data-order-category]').forEach(button=>{
 });
 
 planForm.addEventListener('change',()=>{
- const {period,week,frequency,weekday} = planForm.elements;
+ const {period,frequency,weekday} = planForm.elements;
  const schedule = frequency.value==='once'?weekday.value||'once':frequency.value;
- const changedPeriod = period.value!==planChoices[orderCategory].period;
- planChoices[orderCategory] = changedPeriod?{...emptyPlanChoice(),period:period.value}:
-  {period:period.value,week:Number(week.value),schedule};
+ const choice = planChoices[orderCategory];
+ planChoices[orderCategory] = period.value!==choice.period?{...emptyPlanChoice(),period:period.value}:{...choice,schedule};
  applyPlanChoice();
 });
 planForm.addEventListener('click',event=>{
@@ -524,6 +545,19 @@ planForm.addEventListener('click',event=>{
  if(input.name==='period'&&input.value===planChoices[orderCategory].period)applyPlanChoice();
 });
 planForm.addEventListener('submit',event=>event.preventDefault());
+
+orderDays.addEventListener('click',event=>{
+ const block = event.target.closest('[data-trial-week]');
+ const trigger = block?.querySelector('.order-trial-week-button');
+ if(!trigger||trigger.disabled||!canChangeReservation(orderWindow()))return;
+ const hadFocus = document.activeElement===trigger;
+ const week = Number(block.dataset.trialWeek);
+ planChoices[orderCategory] = {period:'trial',week,schedule:'twice'};
+ applyPlanChoice();
+ const button = orderDays.querySelector(`[data-trial-week="${week}"] .order-trial-week-button`);
+ if(hadFocus)button?.focus({preventScroll:true});
+ button?.scrollIntoView({block:'nearest',behavior:'instant'});
+});
 
 function applyPlanChoice(){
  refreshMenuPlan();

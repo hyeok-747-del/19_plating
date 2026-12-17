@@ -9,13 +9,13 @@
     />
     <title>PLATING · 매일의 건강을 플레이팅하다</title>
     <link rel="stylesheet" href="style.css?v=10" />
-    <link rel="stylesheet" href="order.css?v=23" />
+    <link rel="stylesheet" href="order.css?v=24" />
     <script defer src="products.js?v=11"></script>
     <script defer src="menu-data.js"></script>
     <script defer src="menu-store.js?v=2"></script>
     <script defer src="delivery-config.js?v=2"></script>
     <script defer src="profile.js"></script>
-    <script defer src="order.js?v=25"></script>
+    <script defer src="order.js?v=26"></script>
     <script defer src="views.js?v=14"></script>
   </head>
   <body>
@@ -179,16 +179,6 @@
                       <label><input name="period" type="radio" value="trial" /> 1주 체험</label>
                     </div>
                   </fieldset>
-                  <label id="order-plan-start" class="order-plan-field" hidden>
-                    받을 주차
-                    <select name="week">
-                      <option value="" disabled selected>주차를 선택해 주세요</option>
-                      <option value="1">1주차 · 1~7일</option>
-                      <option value="2">2주차 · 8~14일</option>
-                      <option value="3">3주차 · 15~21일</option>
-                      <option value="4">4주차 · 22~28일</option>
-                    </select>
-                  </label>
                   <label id="order-side-frequency" class="order-plan-field" hidden>
                     매주 받는 횟수
                     <select name="frequency">
@@ -217,10 +207,7 @@
                 <div class="calendar-context">
                   <p id="order-calendar-hint"></p>
                 </div>
-                <div class="order-weekdays" aria-hidden="true">
-                  <span>월</span><span>화</span><span>수</span><span>목</span
-                  ><span>금</span><span>토</span><span>일</span>
-                </div>
+                <div id="order-weekdays" class="order-weekdays" aria-hidden="true"></div>
                 <div id="order-days" class="order-days" aria-labelledby="order-month-title"></div>
                 <details class="order-allergens">
                   <summary>알레르기 성분 확인</summary>

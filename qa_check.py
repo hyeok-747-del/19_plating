@@ -33,6 +33,8 @@ document.addEventListener('DOMContentLoaded',async()=>{
  const days=category=>[...new Set(categoryItems(activeCart(),category).map(item=>item.date))].sort();
  const weekdays=dates=>dates.map(date=>new Date(date+'T00:00:00Z').getUTCDay());
  const choosePeriod=period=>planForm.querySelector('[name="period"][value="'+period+'"]').click();
+ const weekBlock=week=>orderDays.querySelector('[data-trial-week="'+week+'"]');
+ const chooseWeek=week=>weekBlock(week).querySelector('button').click();
  const select=(field,value)=>{
   const input=planForm.elements[field];
   input.value=String(value);
@@ -40,7 +42,7 @@ document.addEventListener('DOMContentLoaded',async()=>{
  };
  const choose=(period,week,schedule='twice')=>{
   choosePeriod(period);
-  if(period==='trial')select('week',week);
+  if(period==='trial')chooseWeek(week);
   else if(orderCategory==='side'){
    select('frequency',schedule==='twice'?'twice':'once');
    if(schedule!=='twice')select('weekday',schedule);
@@ -126,12 +128,22 @@ document.addEventListener('DOMContentLoaded',async()=>{
   choose('regular',1,'thursday');
   check('주1회는 목요일 4회도 선택 가능',days('side').length===4&&weekdays(days('side')).every(day=>day===4));
   choosePeriod('trial');
-  check('체험 플랜은 주차 선택을 기다림',planForm.elements.week.value===''&&days('side').length===4);
-  select('week',3);
-  check('반찬 체험은 주차만 고르고 월·목 2회 정가 배송',
-   days('side').join()==='2032-02-16,2032-02-19'&&!byId('order-plan-start').hidden&&
+  check('체험 달력은 1일부터 28일까지 네 주로 묶고 선택을 기다림',
+   orderDays.querySelectorAll('[data-trial-week]').length===4&&!orderDays.querySelector('[aria-pressed="true"]')&&
+   weekBlock(1).contains(boardDay('2032-02-01'))&&weekBlock(1).contains(boardDay('2032-02-07'))&&
+   byId('order-weekdays').firstElementChild.textContent==='일'&&days('side').length===4);
+  boardDay('2032-02-15').click();
+  check('달력에서 날짜를 누르면 주 전체에 테두리가 생기고 반찬 월·목 배송이 담김',
+   days('side').join()==='2032-02-16,2032-02-19'&&weekBlock(3).classList.contains('order-trial-week-selected')&&
+   getComputedStyle(weekBlock(3)).outlineStyle==='solid'&&weekBlock(3).querySelector('button').getAttribute('aria-pressed')==='true'&&
    byId('order-side-frequency').hidden&&byId('order-side-weekday').hidden&&
    byId('order-plan-cadence').textContent.includes('월·목')&&!planSummary.querySelector('.order-price-saving'));
+  weekBlock(2).querySelector('button').focus();
+  chooseWeek(2);
+  check('다른 주차를 누르면 선택한 주의 테두리와 배송일만 표시',
+   days('side').join()==='2032-02-09,2032-02-12'&&weekBlock(2).classList.contains('order-trial-week-selected')&&
+   !weekBlock(3).classList.contains('order-trial-week-selected')&&document.activeElement===weekBlock(2).querySelector('button'));
+  chooseWeek(3);
 
   tab('salad');
   check('샐러드 플랜도 처음에는 선택되지 않음',planForm.elements.period.value===''&&days('salad').length===0);
@@ -145,7 +157,7 @@ document.addEventListener('DOMContentLoaded',async()=>{
   choose('trial',4);
   check('샐러드 4주차 체험은 월·수·금 3회이며 같은 플랜은 중복 방지',
    days('salad').join()==='2032-02-23,2032-02-25,2032-02-27'&&categoryItems(activeCart(),'salad').length===6&&
-   !byId('order-plan-start').hidden&&!planSummary.querySelector('.order-price-saving'));
+   weekBlock(4).classList.contains('order-trial-week-selected')&&!planSummary.querySelector('.order-price-saving'));
   cartItems.querySelector('[data-remove-plan="salad"]').click();
   check('플랜을 빼면 해당 종류 선택이 초기화',days('salad').length===0&&days('side').length===2&&planForm.elements.period.value==='');
   choose('trial',4);
@@ -155,13 +167,13 @@ document.addEventListener('DOMContentLoaded',async()=>{
   menuView('order');
   tab('side');
   check('돌아오면 반찬 플랜과 샐러드 플랜을 그대로 확인',activeCart().length===16&&
-   planForm.elements.period.value==='trial'&&planForm.elements.week.value==='3'&&!cartDock.hidden);
+   planForm.elements.period.value==='trial'&&weekBlock(3).classList.contains('order-trial-week-selected')&&!cartDock.hidden);
 
   const sideDate=days('side')[0];
   const sideId=menuForDate(sideDate,'side')[0];
   updateCart(activeCart().filter(item=>item.date!==sideDate||item.id!==sideId),'');
   check('배송 세트에서 메뉴가 빠지면 예약 불가',byId('open-checkout').disabled);
-  choosePeriod('trial');
+  chooseWeek(3);
   check('같은 플랜을 다시 담으면 빠진 메뉴 복구',activeCart().length===16&&!byId('open-checkout').disabled);
   const basic=cartAmount(activeCart());
   const large=activeCart().reduce((sum,item)=>sum+Math.round(shopProducts.get(item.id).price*1.3),0);
@@ -225,6 +237,10 @@ document.addEventListener('DOMContentLoaded',async()=>{
   check('관리자 편성 메뉴가 표시되고 미편성 회차가 있는 플랜은 차단',
    boardDay(customDate).textContent.includes('제철 반찬 <샘플>')&&boardDay(customDate).textContent.includes('6,300원')&&
    planSummary.textContent.includes('3회 식단이 준비 중')&&activeCart().length===0&&byId('open-checkout').disabled);
+  choosePeriod('trial');
+  boardDay('2032-03-08').click();
+  check('식단이 준비 중인 주차와 월말 날짜는 선택할 수 없음',
+   weekBlock(2).querySelector('button').disabled&&!boardDay('2032-03-29').closest('[data-trial-week]')&&activeCart().length===0);
   choose('trial',1,'monday');
   byId('open-checkout').click();
   fill();
