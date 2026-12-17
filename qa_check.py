@@ -29,6 +29,7 @@ document.addEventListener('DOMContentLoaded',async()=>{
   menuLink(page).getAttribute('aria-current')==='page';
  const boardDay=date=>document.querySelector('[data-calendar-date="'+date+'"]');
  const portion=(date,id)=>document.querySelector('[data-portion="'+cartKey(date,id)+'"]');
+ const cartGroup=category=>cartItems.querySelector('[data-cart-category="'+category+'"]');
  const time=value=>new RealDate(value);
  const days=category=>[...new Set(categoryItems(activeCart(),category).map(item=>item.date))].sort();
  const weekdays=dates=>dates.map(date=>new Date(date+'T00:00:00Z').getUTCDay());
@@ -109,13 +110,20 @@ document.addEventListener('DOMContentLoaded',async()=>{
    days('side').length===8&&weekdays(days('side')).join()===Array(4).fill('1,4').join()&&activeCart().length===40);
   const sideTwiceRegular=cartAmount(activeCart());
   const sideTwiceDiscount=Math.round(sideTwiceRegular*0.15);
+  check('장바구니에 반찬 플랜, 주당 배송 횟수와 할인 적용 금액을 먼저 표시',
+   cartGroup('side').querySelector('h3 span').textContent==='반찬 4주 플랜 (주 2회)'&&
+   cartGroup('side').querySelector('h3 strong').textContent===money(sideTwiceRegular-sideTwiceDiscount)&&
+   !cartGroup('side').querySelector('details').open&&!byId('cart-discounts').open&&!byId('cart-portion-options').open);
   check('장바구니의 정상가와 할인액, 합계 일치',
    byId('cart-discount-details').textContent.includes(money(sideTwiceRegular))&&
    byId('cart-discount-details').textContent.includes(money(sideTwiceDiscount))&&
    byId('cart-total').textContent===money(sideTwiceRegular-sideTwiceDiscount));
   const first=days('side')[0];
   const mainId=menuForDate(first,'side')[1];
+  cartGroup('side').querySelector('summary').click();
   portion(first,mainId).click();
+  check('메뉴를 펼쳐 개별 1.5배를 골라도 상세가 열린 상태로 유지',
+   cartGroup('side').querySelector('details').open&&portion(first,mainId).getAttribute('aria-pressed')==='true');
   select('frequency','once');
   check('주 1회는 요일 선택을 기다림',planForm.elements.weekday.value===''&&days('side').length===8);
   select('weekday','monday');
@@ -158,6 +166,11 @@ document.addEventListener('DOMContentLoaded',async()=>{
   check('샐러드 4주차 체험은 월·수·금 3회이며 같은 플랜은 중복 방지',
    days('salad').join()==='2032-02-23,2032-02-25,2032-02-27'&&categoryItems(activeCart(),'salad').length===6&&
    weekBlock(4).classList.contains('order-trial-week-selected')&&!planSummary.querySelector('.order-price-saving'));
+  check('샐러드 체험 요약에 선택한 주차, 주 3회와 정가 표시',
+   cartGroup('salad').querySelector('h3 span').textContent==='샐러드 1주 플랜 (주 3회)'&&
+   cartGroup('salad').querySelector('summary').textContent.includes('4주차 · 월·수·금')&&
+   cartGroup('salad').querySelector('h3 strong').textContent===money(cartAmount(categoryItems(activeCart(),'salad')))&&
+   byId('mobile-cart-count').textContent==='플랜 2개'&&!cartGroup('salad').querySelector('details').open);
   cartItems.querySelector('[data-remove-plan="salad"]').click();
   check('플랜을 빼면 해당 종류 선택이 초기화',days('salad').length===0&&days('side').length===2&&planForm.elements.period.value==='');
   choose('trial',4);
@@ -177,11 +190,12 @@ document.addEventListener('DOMContentLoaded',async()=>{
   check('같은 플랜을 다시 담으면 빠진 메뉴 복구',activeCart().length===16&&!byId('open-checkout').disabled);
   const basic=cartAmount(activeCart());
   const large=activeCart().reduce((sum,item)=>sum+Math.round(shopProducts.get(item.id).price*1.3),0);
+  byId('cart-portion-options').querySelector('summary').click();
   byId('cart-all-portion').click();
   check('전체 1.5배 양은 유지하고 가격은 각 메뉴 기본가에서 30% 추가',
    activeCart().every(item=>item.portion===1.5)&&cartAmount(activeCart())===large&&
    byId('cart-total').textContent===money(large)&&byId('cart-portion-note').textContent.includes('30% 추가')&&
-   loadShop().cart.every(item=>item.portion===1.5));
+   loadShop().cart.every(item=>item.portion===1.5)&&byId('cart-portion-options').open);
   byId('cart-all-portion').click();
 
   const matchedSide=activeCart().find(item=>item.date===sideDate&&shopProducts.get(item.id).allergens.length);

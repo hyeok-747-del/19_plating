@@ -454,15 +454,21 @@ function renderCart(focusKey,range){
  const {total} = pricing;
  const allLarge = items.length>0&&items.every(item=>item.portion===1.5);
  const bulk = byId('cart-all-portion');
+ const portionOptions = byId('cart-portion-options');
+ portionOptions.hidden = !items.length;
+ if(portionOptions.hidden)portionOptions.open=false;
  byId('clear-cart').disabled = !items.length;
  bulk.disabled = !items.length;
  bulk.setAttribute('aria-pressed',String(allLarge));
  bulk.textContent = allLarge?'전체 기본량으로':'전체 1.5배 담기';
  byId('cart-edit-note').hidden = !editSession;
- byId('cart-count').textContent = items.length;
- byId('mobile-cart-count').textContent = items.length+'개';
+ byId('cart-count').textContent = pricing.groups.length;
+ byId('mobile-cart-count').textContent = `플랜 ${pricing.groups.length}개`;
  byId('mobile-cart-total').textContent = money(total);
  byId('cart-total').textContent = money(total);
+ const discounts = byId('cart-discounts');
+ discounts.hidden = !pricing.discount;
+ if(discounts.hidden)discounts.open=false;
  byId('cart-discount-details').innerHTML = pricingBreakdown(pricing);
  const partial = hasIncompletePlan(items,range);
  const canBook = canChangeReservation(range);
@@ -474,13 +480,20 @@ function renderCart(focusKey,range){
  byId('open-checkout').disabled = !items.length||partial||!canBook||noLongerAvailable(items,range);
  byId('open-checkout').textContent = editSession?'수정한 예약 확인 ↗':'배송 정보 입력 ↗';
  if(!items.length){
-  cartItems.innerHTML = '<p class="cart-empty">아직 담은 메뉴가 없어요.</p>';
+  cartItems.innerHTML = '<p class="cart-empty">아직 담은 플랜이 없어요.</p>';
+  if(focusKey?.where==='cart'){
+   (mobileCart.open?byId('close-mobile-cart'):planForm.querySelector('[name="period"]')).focus({preventScroll:true});
+  }
   return;
  }
- cartItems.innerHTML = pricing.groups.map(({category,items:groupItems,plan,discountRate,total})=>{
+ const expanded = new Set([...cartItems.querySelectorAll('.cart-plan-details[open]')].map(details=>details.closest('[data-cart-category]').dataset.cartCategory));
+ cartItems.innerHTML = pricing.groups.map(({category,items:groupItems,plan,total})=>{
   const group = [...groupItems].sort((a,b)=>a.date.localeCompare(b.date));
-  const rate = discountRate?` · ${discountRate}% 할인`:'';
-  const caption = plan?`${planLabel(plan)} · ${planWeekdays(category,plan.schedule).map(day=>DELIVERY_DAY_NAMES[day]).join('·')} · ${plan.dates.length}회${rate}`:'플랜 다시 선택';
+  const trial = plan?.period==='trial';
+  const weekdays = plan?planWeekdays(category,plan.schedule):[];
+  const planName = plan?` ${trial?'1주':'4주'} 플랜 <small>(주 ${weekdays.length}회)</small>`:'';
+  const weekdaysLabel = weekdays.map(day=>DELIVERY_DAY_NAMES[day]).join('·');
+  const caption = plan?`${trial?`${plan.week}주차 · `:''}${weekdaysLabel}`:'플랜 다시 선택';
   const rows = [...new Set(group.map(item=>item.date))].map(date=>
    `<div class="cart-day"><p class="cart-date">${formatDay(date)}</p>
     ${group.filter(item=>item.date===date).map(item=>{
@@ -498,15 +511,19 @@ function renderCart(focusKey,range){
    </div>`
   ).join('');
   return `<section class="cart-category" data-cart-category="${category}">
-   <h3><span>${SUBSCRIPTION_NAMES[category]} <small>${group.length}개</small></span><strong>${money(total)}</strong></h3>
-   <div class="cart-day-heading"><p class="cart-date">${caption}</p>
-    <button type="button" class="text-button" data-remove-plan="${category}" aria-label="${SUBSCRIPTION_NAMES[category]} 플랜 빼기">플랜 빼기</button></div>
-   ${rows}
+   <h3><span>${SUBSCRIPTION_NAMES[category]}${planName}</span><strong>${money(total)}</strong></h3>
+   <div class="cart-plan-tools">
+    <details class="cart-plan-details"${expanded.has(category)?' open':''}>
+     <summary>${caption} · 메뉴 보기</summary>
+     ${rows}
+    </details>
+    <button type="button" class="text-button" data-remove-plan="${category}" aria-label="${SUBSCRIPTION_NAMES[category]} 플랜 빼기">플랜 빼기</button>
+   </div>
   </section>`;
  }).join('');
  if(focusKey?.where==='cart'){
-  const buttons = [...cartItems.querySelectorAll('[data-portion]')];
-  (buttons.find(button=>button.dataset.portion===focusKey.key)||buttons[0]||bulk).focus({preventScroll:true});
+  const buttons = [...cartItems.querySelectorAll('.cart-plan-details[open] [data-portion]')];
+  (buttons.find(button=>button.dataset.portion===focusKey.key)||cartItems.querySelector('.cart-plan-details summary')).focus({preventScroll:true});
  }
 }
 

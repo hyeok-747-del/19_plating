@@ -9,13 +9,13 @@
     />
     <title>PLATING · 매일의 건강을 플레이팅하다</title>
     <link rel="stylesheet" href="style.css?v=10" />
-    <link rel="stylesheet" href="order.css?v=24" />
+    <link rel="stylesheet" href="order.css?v=25" />
     <script defer src="products.js?v=11"></script>
     <script defer src="menu-data.js"></script>
     <script defer src="menu-store.js?v=2"></script>
     <script defer src="delivery-config.js?v=2"></script>
     <script defer src="profile.js"></script>
-    <script defer src="order.js?v=26"></script>
+    <script defer src="order.js?v=27"></script>
     <script defer src="views.js?v=14"></script>
   </head>
   <body>
@@ -259,25 +259,25 @@
                   수정 취소
                 </button>
               </div>
-              <div class="cart-portion-bar">
-                <button
-                  id="cart-all-portion"
-                  class="secondary"
-                  type="button"
-                  aria-pressed="false"
-                  disabled
-                >
-                  전체 1.5배 담기
-                </button>
-                <span id="cart-portion-note"></span>
-              </div>
               <div id="order-cart-items" class="order-cart-items"></div>
+              <details id="cart-portion-options" class="cart-disclosure" hidden>
+                <summary>전체 양 조절</summary>
+                <div class="cart-portion-bar">
+                  <button id="cart-all-portion" class="secondary" type="button" aria-pressed="false" disabled>
+                    전체 1.5배 담기
+                  </button>
+                  <span id="cart-portion-note"></span>
+                </div>
+              </details>
               <div class="cart-footer">
-                <div id="cart-discount-details"></div>
                 <div class="cart-total">
-                  <span>예상 주문 금액</span
+                  <span>합계</span
                   ><strong id="cart-total">0원</strong>
                 </div>
+                <details id="cart-discounts" class="cart-disclosure" hidden>
+                  <summary>할인 내역</summary>
+                  <div id="cart-discount-details"></div>
+                </details>
                 <p id="cart-delivery-count" class="small muted"></p>
                 <button
                   type="button"
@@ -292,7 +292,7 @@
           </div>
         </div>
         <button type="button" class="mobile-cart-button" id="open-mobile-cart" hidden>
-          <span>장바구니 · <span id="mobile-cart-count">0개</span></span
+          <span>장바구니 · <span id="mobile-cart-count">플랜 0개</span></span
           ><strong id="mobile-cart-total">0원</strong
           ><span aria-hidden="true">↑</span>
         </button>
