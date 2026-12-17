@@ -85,7 +85,7 @@ document.addEventListener('DOMContentLoaded',async()=>{
   check('달력 날짜는 조회용이고 플랜만 담을 수 있음',
    !orderDays.querySelector('button')&&planForm.elements.period.length===2&&planSummary.textContent.includes('반찬 배송 8회'));
   check('반찬 4주 혜택과 주2회 할인 금액을 표시하고 요일 선택은 숨김',
-   byId('order-plan-offer').textContent==='10~15% 할인'&&!byId('order-side-frequency').hidden&&
+   byId('order-plan-offer').textContent==='정기배송 할인'&&!byId('order-side-frequency').hidden&&
    byId('order-side-weekday').hidden&&planSummary.querySelector('.order-price-saving').textContent.includes('15%'));
 
   add();
@@ -120,7 +120,7 @@ document.addEventListener('DOMContentLoaded',async()=>{
 
   tab('salad');
   check('샐러드 4주 플랜은 월·수·금 12회이며 15% 할인',
-   byId('order-side-frequency').hidden&&byId('order-side-weekday').hidden&&byId('order-plan-offer').textContent==='15% 할인'&&
+   byId('order-side-frequency').hidden&&byId('order-side-weekday').hidden&&byId('order-plan-offer').textContent==='정기배송 할인'&&
    byId('order-plan-cadence').textContent.includes('월·수·금')&&planSummary.textContent.includes('샐러드 배송 12회')&&
    planSummary.querySelector('.order-price-saving').textContent.includes('15%'));
   add();

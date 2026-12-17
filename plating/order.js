@@ -291,7 +291,6 @@ function renderPlan(preview){
  planForm.elements.week.value=String(week);
  planForm.elements.frequency.value=once?'once':'twice';
  if(once)planForm.elements.weekday.value=schedule;
- byId('order-plan-offer').textContent=side?`${ONCE_WEEKLY_DISCOUNT}~${REGULAR_DISCOUNT}% 할인`:`${REGULAR_DISCOUNT}% 할인`;
  byId('order-plan-start').hidden=!trial;
  byId('order-side-frequency').hidden=!side||trial;
  byId('order-side-weekday').hidden=!side||trial||!once;
