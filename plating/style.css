@@ -233,6 +233,13 @@
 }
 .site-admin-link { font-size: .76rem; white-space: nowrap; }
 .site-admin-link:hover { text-decoration: underline; }
+#home-side-products .product-meta {
+ align-items: center;
+ gap: .35rem;
+ color: #52604e;
+ font-size: .75rem;
+}
+#home-side-products .product-meta span:first-child { color: var(--green); font-weight: 700; }
 @media (max-width: 700px) {
  .site-header {
   display: grid;

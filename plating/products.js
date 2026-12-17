@@ -44,19 +44,22 @@ const SUBSCRIPTION_NAMES={salad:'샐러드',side:'반찬'};
 // 국·메인·밑반찬으로 구성한 식단 예시입니다.
 PRODUCTS.push(...[
  ['cod-bean-sprout-soup','대구살 콩나물국',5500,['생선','대두']],
- ['beef-seaweed-soup','소고기 미역국',5500,['대두','밀']],
+ ['beef-seaweed-soup','소고기 미역국',5500,['대두','밀'],'국'],
  ['chicken-gomtang','맑은 닭곰탕',5900,[]],
- ['tofu-doenjang-soup','두부 된장국',4500,['대두']],
- ['pork-mushroom-bulgogi','돼지고기 버섯불고기',6900,['대두','밀']],
+ ['tofu-doenjang-soup','두부 된장국',4500,['대두'],'국'],
+ ['pork-mushroom-bulgogi','돼지고기 버섯불고기',6900,['대두','밀'],'메인 반찬'],
  ['boneless-braised-chicken','순살 간장찜닭',6900,['대두','밀']],
  ['tomato-meatballs','토마토 미트볼조림',6500,['토마토','달걀','밀']],
- ['braised-mackerel-radish','삼치 무조림',6900,['생선','대두','밀']],
+ ['braised-mackerel-radish','삼치 무조림',6900,['생선','대두','밀'],'메인 반찬'],
  ['vegetable-japchae','채소잡채',4900,['대두','밀','참깨']],
- ['braised-lotus-quail-eggs','연근 메추리알조림',4200,['대두','밀']],
+ ['braised-lotus-quail-eggs','연근 메추리알조림',4200,['대두','밀'],'밑반찬'],
  ['stir-fried-potatoes','감자채볶음',3500,[]],
- ['spinach-sesame','시금치나물',3400,['참깨']],
+ ['spinach-sesame','시금치나물',3400,['참깨'],'밑반찬'],
  ['stir-fried-cabbage','양배추볶음',3500,[]]
-].map(([id,name,price,allergens])=>({id,category:'side',name,price,allergens})));
+].map(([id,name,price,allergens,badge])=>({
+ id,category:'side',name,price,allergens,
+ ...(badge?{badge,image:photo(`home-${id}`)}:{})
+})));
 // 식재료에 명시된 토마토도 알레르기 확인 목록에 반영합니다.
 PRODUCTS.forEach(product=>{if(product.ingredients?.some(([name])=>name.includes('토마토'))&&!product.allergens.includes('토마토'))product.allergens.push('토마토');});
 const SHIPPING_DAYS=[1,2,3,4,5];

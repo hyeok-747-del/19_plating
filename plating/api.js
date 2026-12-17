@@ -7,9 +7,12 @@ let activeRequest=null;
 if(!product){detail.innerHTML='<section class="empty-state"><h1>상품을 찾을 수 없습니다.</h1><p>메뉴 목록에서 상품을 다시 선택해 주세요.</p><a class="button" href="index.html?page=menu">상품 목록으로</a></section>';document.querySelector('.api-section').hidden=true;}
 else if(!product.ingredients){
  document.title=`${product.name} · PLATING`;
- detail.innerHTML=`<section class="detail-hero"><div>
-  <p class="eyebrow">${CATEGORIES[product.category]}</p>
+ detail.innerHTML=`<section class="detail-hero">
+ ${product.image?`<img class="detail-photo" src="${product.image}" alt="${escapeHTML(product.name)}" width="960" height="720">`:''}
+ <div>
+  <p class="eyebrow">${product.badge??CATEGORIES[product.category]}</p>
   <h1>${escapeHTML(product.name)}</h1><strong class="detail-price">${money(product.price)}</strong>
+  ${product.image?'<p class="small muted">사진은 연출 이미지입니다.</p>':''}
   <p class="small muted">재료와 알레르기 성분은 주문 전에 문의해 주세요.</p>
   <a class="button" href="index.html?page=order">달력에서 예약하기 ↗</a>
  </div></section>`;

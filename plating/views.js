@@ -42,12 +42,18 @@ document.addEventListener('click',event=>{
 });
 window.addEventListener('popstate',()=>navigateTo(new URLSearchParams(location.search).get('page')||location.hash.slice(1)||'home',false));
 
+const HOME_SIDE_MENU_IDS=[
+ 'beef-seaweed-soup','pork-mushroom-bulgogi','spinach-sesame',
+ 'tofu-doenjang-soup','braised-mackerel-radish','braised-lotus-quail-eggs'
+];
+
 function renderHomeMenus(){
- document.querySelector('#home-side-products').innerHTML=[...menuProducts.values()].filter(product=>product.category==='side').slice(0,3).map(product=>
+ const products=HOME_SIDE_MENU_IDS.map(id=>menuProducts.get(id)).filter(product=>product?.image);
+ document.querySelector('#home-side-products').innerHTML=products.map(product=>
   `<article class="product-card">
-   ${product.image?`<a class="product-image" href="detail.html?id=${product.id}"><img src="${product.image}" alt="${escapeHTML(product.name)}" loading="lazy"></a>`:''}
-   <div class="product-meta"><span>반찬</span><span>${money(product.price)}</span></div>
-   <h3><a href="detail.html?id=${product.id}">${escapeHTML(product.name)}</a></h3>${product.description?`<p>${escapeHTML(product.description)}</p>`:''}
+   <a class="product-image" href="detail.html?id=${product.id}"><img src="${product.image}" alt="${escapeHTML(product.name)}" width="960" height="720" loading="lazy" decoding="async"></a>
+   <div class="product-meta"><span>${product.badge}</span><span>${money(product.price)}</span></div>
+   <h3><a href="detail.html?id=${product.id}">${escapeHTML(product.name)}</a></h3>
   </article>`
  ).join('');
 }

@@ -51,7 +51,11 @@ document.addEventListener('DOMContentLoaded',async()=>{
  };
  const RealDate=Date;
  try{
-  check('홈과 반찬 사진',document.body.dataset.currentPage==='home'&&document.querySelectorAll('#home-side-products img').length===3);
+  const homeCards=[...document.querySelectorAll('#home-side-products .product-card')];
+  const homeParts=homeCards.map(card=>card.querySelector('.product-meta span').textContent);
+  check('홈의 국·메인 반찬·밑반찬 사진을 두 가지씩 표시',document.body.dataset.currentPage==='home'&&
+   homeParts.join('|')==='국|메인 반찬|밑반찬|국|메인 반찬|밑반찬'&&
+   homeCards.every(card=>card.querySelector('img').getAttribute('src').startsWith('assets/home-')));
   navigateTo('subscribe');
   check('이전 구독 링크는 다음 달 예약 화면',document.body.dataset.currentPage==='order'&&!byId('order').hidden);
   let testTime='2032-01-14T23:59:59+09:00';
@@ -345,20 +349,21 @@ document.addEventListener('DOMContentLoaded',async()=>{
  document.body.replaceChildren(output);
 });'''
 run((app/'index.html').read_text(encoding='utf-8'),probe)
-for case in ['success','empty','failure','unknown','custom']:
+for case in ['success','empty','failure','unknown','custom','featured']:
     payload={'foods':[{'fdcId':12345,'description':'Test salad','foodNutrients':[{'nutrientId':1008,'value':123,'unitName':'KCAL'},{'nutrientId':1005,'value':0,'unitName':'G'},{'nutrientId':1003,'value':4,'unitName':'G'},{'nutrientId':1093,'value':0.2,'unitName':'G'}]}]} if case=='success' else {'foods':[]}
     mock="window.qaRequest='';window.fetch=async(url)=>{qaRequest=url;return {ok:true,json:async()=>("+json.dumps(payload)+")}};"
     if case=='failure':mock="window.fetch=async()=>({ok:false,status:429});"
     if case=='custom':mock+="localStorage.setItem('plating.menu-plan.v1',JSON.stringify({items:[{id:'qa-menu',name:'새 반찬 <샘플>',price:7100,category:'side'}],months:{}}));"
-    source=(app/'detail.html').read_text(encoding='utf-8').replace('<script defer src="products.js?v=10">','<script>'+mock+'</script><script defer src="products.js?v=10">')
+    source=(app/'detail.html').read_text(encoding='utf-8').replace('<script defer src="products.js?v=11">','<script>'+mock+'</script><script defer src="products.js?v=11">')
     probe="""document.addEventListener('DOMContentLoaded',()=>setTimeout(()=>{const checks=[];const check=(name,ok)=>checks.push({name,ok:!!ok});try{const kind='CASE';
 if(kind==='success'){check('USDA URL과 DEMO_KEY',qaRequest.includes('api.nal.usda.gov/fdc/v1/foods/search?')&&qaRequest.includes('api_key=DEMO_KEY'));check('USDA JSON 표시',document.querySelectorAll('.api-card').length===1);check('0값과 단위 변환',document.querySelector('.api-card').textContent.includes('0 g')&&document.querySelector('.api-card').textContent.includes('200 mg'));check('누락값 미제공',document.querySelector('.api-card').textContent.includes('미제공'));}
 if(kind==='empty')check('빈 결과',document.querySelector('#api-status').textContent.includes('검색 결과가 없습니다'));
 if(kind==='failure')check('429 오류와 상세 유지',document.querySelector('#api-status').textContent.includes('요청 한도')&&document.querySelector('.detail-hero'));
 if(kind==='unknown')check('잘못된 상품',document.querySelector('#product-detail').textContent.includes('상품을 찾을 수 없습니다'));
 if(kind==='custom')check('직접 추가한 상품은 저장한 정보로 상세 표시',document.querySelector('#product-detail').textContent.includes('새 반찬 <샘플>')&&document.querySelector('.detail-price').textContent==='7,100원'&&document.querySelector('.api-section').hidden);
+if(kind==='featured')check('홈에서 소개한 국 사진은 상품 상세에도 표시',document.querySelector('.detail-photo').getAttribute('src')==='assets/home-beef-seaweed-soup.jpg'&&document.querySelector('.detail-hero h1').textContent==='소고기 미역국'&&document.querySelector('.api-section').hidden);
 check('상세 JS 오류 없음',qaErrors.length===0);}catch(e){checks.push({name:String(e),ok:false});}document.body.innerHTML='<pre id="qa-result">'+JSON.stringify(checks)+'</pre>';},50));""".replace('CASE',case)
-    run(source,probe,'?id='+({'unknown':'unknown','custom':'qa-menu'}.get(case,'green')))
+    run(source,probe,'?id='+({'unknown':'unknown','custom':'qa-menu','featured':'beef-seaweed-soup'}.get(case,'green')))
 
 admin_probe=r'''
 document.addEventListener('DOMContentLoaded',()=>{
