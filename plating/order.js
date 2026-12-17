@@ -6,6 +6,7 @@ const RESERVATION_START_DAY = 15;
 const SIDE_SCHEDULES = {twice:DELIVERY_WEEKDAYS.side,monday:[1],thursday:[4]};
 const ONCE_WEEKLY_DISCOUNT = 10;
 const REGULAR_DISCOUNT = 15;
+const LARGE_PORTION_SURCHARGE = 30;
 const shopProducts = menuProducts;
 const shopDate = new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Seoul',year:'numeric',month:'2-digit',day:'2-digit'});
 const dateLabel = new Intl.DateTimeFormat('ko-KR',{timeZone:'UTC',month:'long',day:'numeric',weekday:'short'});
@@ -38,6 +39,7 @@ for(const option of DELIVERY_COMPLEXES){
 byId('order-allergen-options').innerHTML = ALLERGENS.map(name =>
  `<label><input type="checkbox" value="${name}">${name}</label>`
 ).join('');
+byId('cart-portion-note').textContent = `양 1.5배 · 가격 ${LARGE_PORTION_SURCHARGE}% 추가`;
 
 function isoDate(date){
  return date.toISOString().slice(0,10);
@@ -145,7 +147,11 @@ function orderItemProduct(item){
 }
 
 function itemPrice(item){
- return Math.round(orderItemProduct(item).price*item.portion);
+ const saved = editSession?.originalItems.get(cartKey(item.date,item.id));
+ const savedPrice = saved?.regularPrice??saved?.price;
+ if(saved?.portion===item.portion&&Number.isFinite(savedPrice))return savedPrice;
+ const base = saved?.unitPrice??shopProducts.get(item.id).price;
+ return item.portion===1.5?Math.round(base*(100+LARGE_PORTION_SURCHARGE)/100):base;
 }
 
 function cartAmount(items){

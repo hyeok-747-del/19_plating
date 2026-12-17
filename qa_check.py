@@ -149,8 +149,11 @@ document.addEventListener('DOMContentLoaded',()=>{
   add();
   check('같은 플랜을 다시 담으면 빠진 메뉴 복구',activeCart().length===16&&!byId('open-checkout').disabled);
   const basic=cartAmount(activeCart());
+  const large=activeCart().reduce((sum,item)=>sum+Math.round(shopProducts.get(item.id).price*1.3),0);
   byId('cart-all-portion').click();
-  check('전체 1.5배 양과 가격이 저장됨',activeCart().every(item=>item.portion===1.5)&&cartAmount(activeCart())===basic*1.5&&
+  check('전체 1.5배 양은 유지하고 가격은 각 메뉴 기본가에서 30% 추가',
+   activeCart().every(item=>item.portion===1.5)&&cartAmount(activeCart())===large&&
+   byId('cart-total').textContent===money(large)&&byId('cart-portion-note').textContent.includes('30% 추가')&&
    loadShop().cart.every(item=>item.portion===1.5));
   byId('cart-all-portion').click();
 
@@ -261,6 +264,9 @@ document.addEventListener('DOMContentLoaded',()=>{
    discounted.regularTotal===regular&&discounted.discount===savings&&discounted.total===final&&
    discounted.items.reduce((sum,item)=>sum+item.price,0)===final&&discounted.plans.map(plan=>plan.discountRate).join()==='10,15'&&
    [regular,savings,final].every(amount=>byId('subscriptions').textContent.includes(money(amount))));
+  const largeItem=discounted.items.find(item=>item.portion===1.5);
+  check('개별 1.5배의 30% 추가 가격과 조리량을 예약에 저장',
+   largeItem.unitPrice===product.price+1&&largeItem.regularPrice===Math.round(largeItem.unitPrice*1.3));
   const preDiscountOrder={...discounted,plans:discounted.plans.map(({discountRate,...plan})=>plan)};
   const storedPlans=savedPlansForEdit(preDiscountOrder,orderWindow());
   check('할인 정책 이전 예약의 기존 금액은 유지',storedPlans.length===2&&storedPlans.every(plan=>plan.discountRate===0));
