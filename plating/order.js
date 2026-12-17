@@ -528,7 +528,7 @@ byId('cart-all-portion').addEventListener('click',()=>{
 });
 
 byId('clear-cart').addEventListener('click',()=>{
- if(!activeCart().length||!window.confirm('장바구니에 담긴 모든 날짜의 메뉴를 비울까요?'))return;
+ if(!activeCart().length)return;
  updateCart([],'장바구니를 모두 비웠습니다.');
 });
 
