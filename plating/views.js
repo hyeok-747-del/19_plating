@@ -42,6 +42,42 @@ document.addEventListener('click',event=>{
 });
 window.addEventListener('popstate',()=>navigateTo(new URLSearchParams(location.search).get('page')||location.hash.slice(1)||'home',false));
 
+function startHeroRotation(){
+ const hero=document.querySelector('.hero');
+ const slides=[...hero.querySelectorAll('.hero-slide')];
+ const toggle=hero.querySelector('.hero-rotation-toggle');
+ const reducedMotion=matchMedia('(prefers-reduced-motion: reduce)');
+ let current=slides[0];
+ let timer;
+
+ function advance(){
+  if(hero.hidden||document.hidden)return;
+  const ready=slides.filter(slide=>slide.complete&&slide.naturalWidth);
+  const next=ready[ready.indexOf(current)+1]??ready[0];
+  if(!next||next===current)return;
+  current.classList.remove('is-current');
+  current.setAttribute('aria-hidden','true');
+  next.classList.add('is-current');
+  next.removeAttribute('aria-hidden');
+  current=next;
+ }
+
+ function setPlaying(playing){
+  clearInterval(timer);
+  timer=playing?window.setInterval(advance,3600):undefined;
+  const label=playing?'사진 자동 전환 일시정지':'사진 자동 전환 재생';
+  toggle.classList.toggle('is-paused',!playing);
+  toggle.setAttribute('aria-label',label);
+  toggle.title=label;
+ }
+
+ toggle.addEventListener('click',()=>setPlaying(!timer));
+ reducedMotion.addEventListener('change',event=>setPlaying(!event.matches));
+ setPlaying(!reducedMotion.matches);
+ toggle.hidden=false;
+}
+startHeroRotation();
+
 const HOME_SIDE_MENU_IDS=[
  'beef-seaweed-soup','pork-mushroom-bulgogi','spinach-sesame',
  'tofu-doenjang-soup','braised-mackerel-radish','braised-lotus-quail-eggs'
