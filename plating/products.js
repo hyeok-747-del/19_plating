@@ -32,32 +32,46 @@ PRODUCTS.push(
 );
 // 반찬 구독 화면용 샘플. 실제 판매 메뉴와 가격 확정 후 교체합니다.
 PRODUCTS.push(
- {id:'anchovy-stir-fry',category:'side',name:'잔멸치볶음',price:3500,description:'잔멸치를 볶아 식사 때 조금씩 곁들이기 좋은 반찬입니다.',image:photo('side-anchovy-stir-fry'),badge:'마른반찬 예시',weight:80,ingredients:[['잔멸치','샘플'],['참깨','샘플']],allergens:['생선','참깨'],nutrition:[245,14,26,10,9,650],query:'멸치'},
- {id:'seaweed-flakes',category:'side',name:'김자반',price:2900,description:'고소한 김을 밥 위에 가볍게 얹어 먹을 수 있는 반찬입니다.',image:photo('side-seaweed-flakes'),badge:'마른반찬 예시',weight:50,ingredients:[['김','샘플'],['참깨','샘플']],allergens:['참깨'],nutrition:[220,15,7,15,4,310],query:'김'},
- {id:'dried-squid',category:'side',name:'진미채 간장볶음',price:3900,description:'진미채를 간장 양념에 볶아 밥과 함께 먹기 좋은 반찬입니다.',image:photo('side-dried-squid'),badge:'마른반찬 예시',weight:100,ingredients:[['진미채','샘플'],['간장','샘플'],['참깨','샘플']],allergens:['오징어','대두','밀','참깨'],nutrition:[245,23,22,7,12,690],query:'오징어'},
- {id:'braised-black-beans',category:'side',name:'콩자반',price:2900,description:'검은콩을 간장에 조린 고소하고 짭조름한 밑반찬입니다.',image:photo('side-black-beans'),badge:'마른반찬 예시',weight:90,ingredients:[['검은콩','샘플'],['간장','샘플'],['참깨','샘플']],allergens:['대두','밀','참깨'],nutrition:[160,20,9,5,8,360],query:'검은콩'},
- {id:'braised-burdock',category:'side',name:'우엉조림',price:3200,description:'채 썬 우엉을 간장 양념에 조려 아삭하게 씹히는 밑반찬입니다.',image:photo('side-burdock'),badge:'밑반찬 예시',weight:100,ingredients:[['우엉','샘플'],['간장','샘플'],['참깨','샘플']],allergens:['대두','밀','참깨'],nutrition:[118,24,2,2,10,350],query:'우엉'},
- {id:'dried-radish',category:'side',name:'무말랭이무침',price:3000,description:'말린 무에 매콤한 양념을 더한 꼬들꼬들한 반찬입니다.',image:photo('side-dried-radish'),badge:'마른반찬 예시',weight:100,ingredients:[['무말랭이','샘플'],['고춧가루','샘플'],['간장','샘플'],['참깨','샘플']],allergens:['대두','밀','참깨'],nutrition:[100,21,2,2,9,520],query:'말린 무'},
- {id:'dried-shrimp',category:'side',name:'건새우볶음',price:3600,description:'작은 건새우를 고소하게 볶아 밥과 곁들이기 좋은 반찬입니다.',image:photo('side-dried-shrimp'),badge:'마른반찬 예시',weight:80,ingredients:[['건새우','샘플'],['간장','샘플'],['참깨','샘플']],allergens:['새우','대두','밀','참깨'],nutrition:[202,12,21,8,5,610],query:'마른 새우'}
+ {id:'anchovy-stir-fry',category:'side',name:'잔멸치볶음',price:2900,description:'잔멸치를 볶아 식사 때 조금씩 곁들이기 좋은 반찬입니다.',image:photo('side-anchovy-stir-fry'),badge:'마른반찬 예시',weight:150,sideKind:'pantry',ingredients:[['잔멸치','샘플'],['참깨','샘플']],allergens:['생선','참깨'],nutrition:[245,14,26,10,9,650],query:'멸치'},
+ {id:'seaweed-flakes',category:'side',name:'김자반',price:2800,description:'고소한 김을 밥 위에 가볍게 얹어 먹을 수 있는 반찬입니다.',image:photo('side-seaweed-flakes'),badge:'마른반찬 예시',weight:150,sideKind:'pantry',ingredients:[['김','샘플'],['참깨','샘플']],allergens:['참깨'],nutrition:[220,15,7,15,4,310],query:'김'},
+ {id:'dried-squid',category:'side',name:'진미채 간장볶음',price:2900,description:'진미채를 간장 양념에 볶아 밥과 함께 먹기 좋은 반찬입니다.',image:photo('side-dried-squid'),badge:'마른반찬 예시',weight:150,sideKind:'pantry',ingredients:[['진미채','샘플'],['간장','샘플'],['참깨','샘플']],allergens:['오징어','대두','밀','참깨'],nutrition:[245,23,22,7,12,690],query:'오징어'},
+ {id:'braised-black-beans',category:'side',name:'콩자반',price:2800,description:'검은콩을 간장에 조린 고소하고 짭조름한 밑반찬입니다.',image:photo('side-black-beans'),badge:'마른반찬 예시',weight:150,sideKind:'pantry',ingredients:[['검은콩','샘플'],['간장','샘플'],['참깨','샘플']],allergens:['대두','밀','참깨'],nutrition:[160,20,9,5,8,360],query:'검은콩'},
+ {id:'braised-burdock',category:'side',name:'우엉조림',price:2800,description:'채 썬 우엉을 간장 양념에 조려 아삭하게 씹히는 밑반찬입니다.',image:photo('side-burdock'),badge:'밑반찬 예시',weight:150,sideKind:'pantry',ingredients:[['우엉','샘플'],['간장','샘플'],['참깨','샘플']],allergens:['대두','밀','참깨'],nutrition:[118,24,2,2,10,350],query:'우엉'},
+ {id:'dried-radish',category:'side',name:'무말랭이무침',price:2800,description:'말린 무에 매콤한 양념을 더한 꼬들꼬들한 반찬입니다.',image:photo('side-dried-radish'),badge:'마른반찬 예시',weight:150,sideKind:'pantry',ingredients:[['무말랭이','샘플'],['고춧가루','샘플'],['간장','샘플'],['참깨','샘플']],allergens:['대두','밀','참깨'],nutrition:[100,21,2,2,9,520],query:'말린 무'},
+ {id:'dried-shrimp',category:'side',name:'건새우볶음',price:2900,description:'작은 건새우를 고소하게 볶아 밥과 곁들이기 좋은 반찬입니다.',image:photo('side-dried-shrimp'),badge:'마른반찬 예시',weight:150,sideKind:'pantry',ingredients:[['건새우','샘플'],['간장','샘플'],['참깨','샘플']],allergens:['새우','대두','밀','참깨'],nutrition:[202,12,21,8,5,610],query:'마른 새우'}
 );
 const SUBSCRIPTION_NAMES={salad:'샐러드',side:'반찬'};
-// 국·메인·밑반찬으로 구성한 식단 예시입니다.
+// 국·찌개, 메인 요리, 일반 반찬의 관리자용 기본 중량입니다.
+const SIDE_PORTION_WEIGHTS={soup:800,main:400,general:180,pantry:150};
 PRODUCTS.push(...[
- ['cod-bean-sprout-soup','대구살 콩나물국',5500,['생선','대두']],
- ['beef-seaweed-soup','소고기 미역국',5500,['대두','밀'],'국'],
- ['chicken-gomtang','맑은 닭곰탕',5900,[]],
- ['tofu-doenjang-soup','두부 된장국',4500,['대두'],'국'],
- ['pork-mushroom-bulgogi','돼지고기 버섯불고기',6900,['대두','밀'],'메인 반찬'],
- ['boneless-braised-chicken','순살 간장찜닭',6900,['대두','밀']],
- ['tomato-meatballs','토마토 미트볼조림',6500,['토마토','달걀','밀']],
- ['braised-mackerel-radish','삼치 무조림',6900,['생선','대두','밀'],'메인 반찬'],
- ['vegetable-japchae','채소잡채',4900,['대두','밀','참깨']],
- ['braised-lotus-quail-eggs','연근 메추리알조림',4200,['대두','밀'],'밑반찬'],
- ['stir-fried-potatoes','감자채볶음',3500,[]],
- ['spinach-sesame','시금치나물',3400,['참깨'],'밑반찬'],
- ['stir-fried-cabbage','양배추볶음',3500,[]]
-].map(([id,name,price,allergens,badge])=>({
- id,category:'side',name,price,allergens,
+ ['cod-bean-sprout-soup','맑은 대구살 콩나물국',7500,['생선','대두'],'soup'],
+ ['beef-seaweed-soup','소고기 미역국',7900,['대두','밀'],'soup','국'],
+ ['chicken-gomtang','맑은 닭곰탕',7900,[],'soup'],
+ ['tofu-doenjang-soup','두부 된장국',7500,['대두'],'soup','국'],
+ ['beef-radish-soup','맑은 소고기 무국',7900,['대두','밀'],'soup'],
+ ['egg-onion-soup','달걀 양파국',7500,['달걀'],'soup'],
+ ['pork-kimchi-stew','돼지고기 김치찌개',7900,['새우','대두'],'soup'],
+ ['mild-potato-soup','맑은 감잣국',7500,['대두'],'soup'],
+ ['pork-mushroom-bulgogi','돼지고기 버섯불고기',9900,['대두','밀'],'main','메인 요리'],
+ ['boneless-braised-chicken','순살 간장찜닭',9900,['대두','밀'],'main'],
+ ['braised-mackerel-radish','삼치 무조림',9900,['생선','대두','밀'],'main','메인 요리'],
+ ['beef-soy-bulgogi','소고기 간장불고기',9900,['대두','밀','참깨'],'main'],
+ ['tomato-meatballs','토마토 미트볼조림',9500,['토마토','달걀','밀'],'main'],
+ ['mild-sauced-tofu','두부 간장조림',9500,['대두','밀','참깨'],'main'],
+ ['soy-pork-patties','간장 돼지고기 완자구이',9500,['대두','밀','달걀'],'main'],
+ ['stir-fried-chicken-vegetables','닭고기 채소볶음',9500,['대두','밀'],'main'],
+ ['vegetable-japchae','채소잡채',3100,['대두','밀','참깨'],'general'],
+ ['braised-lotus-quail-eggs','연근 메추리알조림',3100,['대두','밀','달걀'],'general','일반 반찬'],
+ ['stir-fried-potatoes','감자채볶음',3100,[],'general'],
+ ['spinach-sesame','시금치나물',3100,['참깨'],'general','일반 반찬'],
+ ['stir-fried-cabbage','양배추볶음',3100,[],'general'],
+ ['bean-sprout-namul','순한 콩나물무침',3100,['대두','참깨'],'general'],
+ ['steamed-egg','부드러운 달걀찜',3100,['달걀'],'general'],
+ ['broccoli-sesame','브로콜리 참깨무침',3100,['참깨'],'general'],
+ ['cucumber-mild-salad','오이 간장무침',3100,['대두','밀'],'general'],
+ ['roasted-pumpkin','단호박조림',3100,['대두','밀'],'general']
+].map(([id,name,price,allergens,sideKind,badge])=>({
+ id,category:'side',name,price,allergens,sideKind,weight:SIDE_PORTION_WEIGHTS[sideKind],
  ...(badge?{badge,image:photo(`home-${id}`)}:{})
 })));
 // 식재료에 명시된 토마토도 알레르기 확인 목록에 반영합니다.
@@ -73,14 +87,14 @@ const nutritionUnits=['kcal','g','g','g','g','mg'];
 // 같은 배송일에는 항상 같은 메뉴가 나오도록 평일 순서대로 편성합니다.
 const MENU_CYCLE=[['green','chicken'],['tofu','sweetpotato'],['egg','mushroom'],['salmon','chickpea'],['shrimp','pumpkin'],['bulgogi','beet'],['chicken','chickpea'],['tofu','beet'],['egg','pumpkin'],['salmon','sweetpotato'],['shrimp','mushroom'],['bulgogi','green']];
 const SIDE_MENU_CYCLE=[
- ['cod-bean-sprout-soup','pork-mushroom-bulgogi','vegetable-japchae','braised-lotus-quail-eggs','dried-squid'],
- ['beef-seaweed-soup','boneless-braised-chicken','tomato-meatballs','stir-fried-potatoes','seaweed-flakes'],
- ['chicken-gomtang','braised-mackerel-radish','vegetable-japchae','spinach-sesame','braised-black-beans'],
- ['tofu-doenjang-soup','pork-mushroom-bulgogi','tomato-meatballs','stir-fried-cabbage','braised-burdock'],
- ['beef-seaweed-soup','braised-mackerel-radish','vegetable-japchae','stir-fried-potatoes','anchovy-stir-fry'],
- ['cod-bean-sprout-soup','boneless-braised-chicken','tomato-meatballs','braised-lotus-quail-eggs','spinach-sesame'],
- ['tofu-doenjang-soup','pork-mushroom-bulgogi','vegetable-japchae','stir-fried-cabbage','dried-squid'],
- ['chicken-gomtang','boneless-braised-chicken','braised-mackerel-radish','stir-fried-potatoes','braised-burdock']
+ ['beef-seaweed-soup','cod-bean-sprout-soup','pork-mushroom-bulgogi','tomato-meatballs','vegetable-japchae','stir-fried-potatoes','spinach-sesame','steamed-egg','dried-squid','braised-black-beans'],
+ ['chicken-gomtang','tofu-doenjang-soup','boneless-braised-chicken','mild-sauced-tofu','braised-lotus-quail-eggs','stir-fried-cabbage','bean-sprout-namul','broccoli-sesame','anchovy-stir-fry','seaweed-flakes'],
+ ['beef-radish-soup','egg-onion-soup','braised-mackerel-radish','soy-pork-patties','vegetable-japchae','stir-fried-potatoes','cucumber-mild-salad','steamed-egg','dried-shrimp','braised-burdock'],
+ ['pork-kimchi-stew','mild-potato-soup','beef-soy-bulgogi','stir-fried-chicken-vegetables','roasted-pumpkin','spinach-sesame','braised-lotus-quail-eggs','broccoli-sesame','dried-squid','seaweed-flakes'],
+ ['beef-seaweed-soup','tofu-doenjang-soup','boneless-braised-chicken','tomato-meatballs','stir-fried-cabbage','bean-sprout-namul','steamed-egg','cucumber-mild-salad','anchovy-stir-fry','braised-black-beans'],
+ ['chicken-gomtang','egg-onion-soup','pork-mushroom-bulgogi','mild-sauced-tofu','vegetable-japchae','roasted-pumpkin','stir-fried-potatoes','broccoli-sesame','dried-shrimp','braised-burdock'],
+ ['beef-radish-soup','mild-potato-soup','beef-soy-bulgogi','soy-pork-patties','braised-lotus-quail-eggs','spinach-sesame','bean-sprout-namul','roasted-pumpkin','dried-squid','dried-radish'],
+ ['pork-kimchi-stew','cod-bean-sprout-soup','braised-mackerel-radish','stir-fried-chicken-vegetables','vegetable-japchae','steamed-egg','stir-fried-cabbage','cucumber-mild-salad','anchovy-stir-fry','seaweed-flakes']
 ];
 function sampleMenuForDate(dateString,category='salad'){
  const date=new Date(dateString+'T00:00:00Z');

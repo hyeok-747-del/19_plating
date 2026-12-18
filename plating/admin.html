@@ -6,13 +6,15 @@
   <meta name="robots" content="noindex">
   <title>예약 관리 · PLATING</title>
   <link rel="stylesheet" href="style.css?v=7">
-  <link rel="stylesheet" href="admin.css?v=4">
-  <script defer src="products.js?v=12"></script>
+  <link rel="stylesheet" href="admin.css?v=6">
+  <link rel="stylesheet" href="admin-sales.css?v=2">
+  <script defer src="products.js?v=13"></script>
   <script defer src="menu-data.js"></script>
   <script defer src="menu-store.js?v=2"></script>
   <script defer src="delivery-config.js"></script>
-  <script defer src="admin.js?v=4"></script>
-  <script defer src="admin-menu.js?v=2"></script>
+  <script defer src="admin.js?v=7"></script>
+  <script defer src="admin-menu.js?v=3"></script>
+  <script defer src="admin-sales.js?v=2"></script>
 </head>
 <body>
   <main class="admin-page">
@@ -25,6 +27,7 @@
       <button type="button" role="tab" id="admin-prep-tab" aria-selected="true" aria-controls="admin-prep-panel">오늘 준비</button>
       <button type="button" role="tab" id="admin-delivery-tab" aria-selected="false" aria-controls="admin-delivery-panel" tabindex="-1">오늘 배송</button>
       <button type="button" role="tab" id="admin-menu-tab" aria-selected="false" aria-controls="admin-menu-panel" tabindex="-1">식단 편성</button>
+      <button type="button" role="tab" id="admin-sales-tab" aria-selected="false" aria-controls="admin-sales-panel" tabindex="-1">매출 현황</button>
     </div>
     <section class="admin-panel admin-prep" id="admin-prep-panel" role="tabpanel" aria-labelledby="admin-prep-tab">
       <h2 id="admin-prep-title">날짜별 준비 목록</h2>
@@ -89,6 +92,42 @@
           <div id="menu-calendar-days" class="menu-calendar-days"></div>
         </section>
       </div>
+    </section>
+    <section class="admin-panel admin-sales" id="admin-sales-panel" role="tabpanel" aria-labelledby="admin-sales-tab" hidden>
+      <div class="sales-heading">
+        <div>
+          <h2>매출 현황</h2>
+          <p class="sales-caption">이 브라우저에 저장된 예약 금액 기준 · 결제 연동 없음</p>
+        </div>
+        <label class="sales-period">예약월
+          <select id="sales-period"><option value="all">전체 기간</option></select>
+        </label>
+      </div>
+      <p id="sales-status" class="sales-status" role="status"></p>
+      <div id="sales-metrics" class="sales-metrics"></div>
+      <p id="sales-category-note" class="sales-data-note" hidden></p>
+      <p id="sales-location-note" class="sales-data-note" hidden></p>
+      <section class="sales-detail" aria-labelledby="sales-detail-title">
+        <div class="sales-section-heading">
+          <div>
+            <h3 id="sales-detail-title">단지별 매출 약도</h3>
+            <p class="sales-caption">동 번호를 누르면 매출 구성을 확인할 수 있어요.</p>
+          </div>
+          <div class="sales-map-legend" aria-label="동별 매출 색상 범례">
+            <span><i data-level="0"></i>0원</span>
+            <span><i data-level="1"></i>낮음</span>
+            <span><i data-level="2"></i>중간</span>
+            <span><i data-level="3"></i>높음</span>
+            <small>금액 단위: 원</small>
+          </div>
+        </div>
+        <div id="sales-maps" class="sales-maps"></div>
+        <p class="sales-caption sales-map-source">단지 배치도를 참고해 생성한 입체 약도입니다. 건물과 시설의 세부 형상은 실제와 차이가 있을 수 있습니다.</p>
+      </section>
+      <section class="sales-ranking" aria-labelledby="sales-ranking-title">
+        <h3 id="sales-ranking-title">매출 상위 동</h3>
+        <div id="sales-ranking-list"></div>
+      </section>
     </section>
   </main>
 </body>

@@ -50,40 +50,45 @@ document.addEventListener('DOMContentLoaded',async()=>{
   }
  };
  const fill=()=>{
-  checkoutForm.elements.customer.value='예약 고객';
-  checkoutForm.elements.phone.value='010-1234-5678';
-  checkoutForm.elements.complex.value='artverus-2';
-  checkoutForm.elements.building.value='205';
-  checkoutForm.elements.unit.value='1203';
   checkoutForm.elements.deliveryNotes.value='문 앞에 <놓아주세요>';
   checkoutForm.elements.consent.checked=true;
  };
  const loginPhone='010-2345-6789';
- const memberPassword='example-password-for-qa';
+ const memberPassword='qa-pass8';
+ const profileContact={customer:'가입 테스트 <고객>',phone:loginPhone,complex:'artverus-1',building:'110',unit:'1002'};
  // Chrome's virtual clock can end this DOM dump before Web Crypto finishes on its worker.
  passwordHash=async (password,salt)=>JSON.stringify([salt,password===memberPassword]);
- const submitAuth=(password=memberPassword)=>new Promise(resolve=>{
-  authForm.elements.loginPhone.value=loginPhone;
-  authForm.elements.password.value=password;
-  authForm.elements.consent.checked=true;
+ const submitMemberForm=(form,button)=>new Promise(resolve=>{
   const observer=new MutationObserver(()=>{
-   if(authButton.disabled)return;
+   if(button.disabled)return;
    observer.disconnect();
    resolve();
   });
-  observer.observe(authButton,{attributes:true,attributeFilter:['disabled']});
-  authForm.requestSubmit();
-  if(!authButton.disabled){
+  observer.observe(button,{attributes:true,attributeFilter:['disabled']});
+  form.requestSubmit();
+  if(!button.disabled){
    observer.disconnect();
    resolve();
   }
  });
+ const submitAuth=(password=memberPassword)=>{
+  authForm.elements.loginPhone.value=loginPhone;
+  authForm.elements.password.value=password;
+  return submitMemberForm(authForm,authButton);
+ };
+ const submitSignup=(password=memberPassword,consent=true,alimtalk=true)=>{
+  fillDeliveryContact(profileForm,profileContact);
+  profileForm.elements.password.value=password;
+  profileForm.elements.consent.checked=consent;
+  profileForm.elements.alimtalkConsent.checked=alimtalk;
+  return submitMemberForm(profileForm,saveProfileButton);
+ };
  const RealDate=Date;
  try{
   const homeCards=[...document.querySelectorAll('#home-side-products .product-card')];
   const homeParts=homeCards.map(card=>card.querySelector('.product-meta span').textContent);
-  check('홈의 국·메인 반찬·밑반찬 사진을 두 가지씩 표시',document.body.dataset.currentPage==='home'&&
-   homeParts.join('|')==='국|메인 반찬|밑반찬|국|메인 반찬|밑반찬'&&
+  check('홈의 국·메인 요리·일반 반찬 사진을 두 가지씩 표시',document.body.dataset.currentPage==='home'&&
+   homeParts.join('|')==='국|메인 요리|일반 반찬|국|메인 요리|일반 반찬'&&
    homeCards.every(card=>card.querySelector('img').getAttribute('src').startsWith('assets/home-')));
   navigateTo('subscribe');
   check('이전 구독 링크는 다음 달 예약 화면',document.body.dataset.currentPage==='order'&&!byId('order').hidden);
@@ -111,10 +116,13 @@ document.addEventListener('DOMContentLoaded',async()=>{
   const cells=[...orderDays.querySelectorAll('[data-calendar-date]')];
   check('달력에 윤년 말일을 표시하고 플랜은 1일부터 28일까지 적용',
    cells.length===29&&cells[28].textContent.includes('배송 없음')&&
-   menuForDate('2032-02-02','side').length===5&&menuForDate('2032-02-03','side').length===0);
-  check('반찬 예시 식단에 국과 메인 메뉴 포함',
-   menuForDate('2032-02-02','side').some(id=>shopProducts.get(id).name.endsWith('국')||shopProducts.get(id).name.endsWith('곰탕'))&&
-   menuForDate('2032-02-02','side').some(id=>['pork-mushroom-bulgogi','boneless-braised-chicken','tomato-meatballs','braised-mackerel-radish','vegetable-japchae'].includes(id)));
+   menuForDate('2032-02-02','side').length===10&&menuForDate('2032-02-03','side').length===0&&
+   boardDay('2032-02-02').dataset.ships==='true'&&boardDay('2032-02-03').dataset.ships==='false');
+  check('반찬 8개 기본 식단 모두 10종, 3,420g, 52,900원',SIDE_MENU_CYCLE.every(ids=>{
+   const items=ids.map(id=>shopProducts.get(id));
+   return new Set(ids).size===10&&items.reduce((sum,item)=>sum+item.price,0)===52900&&items.reduce((sum,item)=>sum+item.weight,0)===3420&&
+    ['soup','main','general','pantry'].map(kind=>items.filter(item=>item.sideKind===kind&&item.weight===SIDE_PORTION_WEIGHTS[kind]).length).join()==='2,2,4,2';
+  })&&boardDay('2032-02-02').textContent.includes('10종 52,900원')&&!boardDay('2032-02-02').textContent.includes('800g'));
   check('달력과 함께 플랜을 미선택 상태로 표시',
    !orderDays.querySelector('button')&&planForm.elements.period.value===''&&byId('order-side-frequency').hidden&&
    !orderDays.querySelector('.order-day-preview,.order-day-selected')&&activeCart().length===0);
@@ -124,12 +132,13 @@ document.addEventListener('DOMContentLoaded',async()=>{
   select('frequency','twice');
   check('반찬 4주 혜택과 주2회 할인 금액을 표시하고 요일 선택은 숨김',
    byId('order-plan-offer').textContent==='정기배송 할인'&&!byId('order-side-frequency').hidden&&
-   byId('order-side-weekday').hidden&&planSummary.querySelector('.order-price-saving').textContent.includes('15%'));
+   byId('order-side-weekday').hidden&&planSummary.querySelector('.order-price-saving').textContent.includes('20%'));
 
   check('반찬 4주 주2회 선택 시 월·목 8회 자동으로 담김',
-   days('side').length===8&&weekdays(days('side')).join()===Array(4).fill('1,4').join()&&activeCart().length===40);
+   days('side').length===8&&weekdays(days('side')).join()===Array(4).fill('1,4').join()&&activeCart().length===80);
   const sideTwiceRegular=cartAmount(activeCart());
-  const sideTwiceDiscount=Math.round(sideTwiceRegular*0.15);
+  const sideTwiceDiscount=Math.round(sideTwiceRegular*0.20);
+  check('주 2회 정기배송 20% 할인 후 338,560원',sideTwiceRegular===423200&&sideTwiceRegular-sideTwiceDiscount===338560);
   check('장바구니에 반찬 플랜, 주당 배송 횟수와 할인 적용 금액을 먼저 표시',
    cartGroup('side').querySelector('h3 span').textContent==='반찬 4주 플랜 (주 2회)'&&
    cartGroup('side').querySelector('h3 strong').textContent===money(sideTwiceRegular-sideTwiceDiscount)&&
@@ -139,7 +148,7 @@ document.addEventListener('DOMContentLoaded',async()=>{
    byId('cart-discount-details').textContent.includes(money(sideTwiceDiscount))&&
    byId('cart-total').textContent===money(sideTwiceRegular-sideTwiceDiscount));
   const first=days('side')[0];
-  const mainId=menuForDate(first,'side')[1];
+  const mainId=menuForDate(first,'side').find(id=>shopProducts.get(id).sideKind==='main');
   cartGroup('side').querySelector('summary').click();
   portion(first,mainId).click();
   check('메뉴를 펼쳐 개별 1.5배를 골라도 상세가 열린 상태로 유지',
@@ -154,7 +163,8 @@ document.addEventListener('DOMContentLoaded',async()=>{
    days('side').length===4&&weekdays(days('side')).every(day=>day===1)&&
    activeCart().find(item=>item.date===first&&item.id===mainId).portion===1.5);
   choose('regular',1,'thursday');
-  check('주1회는 목요일 4회도 선택 가능',days('side').length===4&&weekdays(days('side')).every(day=>day===4));
+  check('주1회는 목요일 4회, 할인 후 190,440원',days('side').length===4&&weekdays(days('side')).every(day=>day===4)&&
+   cartAmount(activeCart())===211600&&byId('cart-total').textContent==='190,440원');
   choosePeriod('trial');
   check('체험 달력은 1일부터 28일까지 네 주로 묶고 선택을 기다림',
    orderDays.querySelectorAll('[data-trial-week]').length===4&&!orderDays.querySelector('[aria-pressed="true"]')&&
@@ -191,15 +201,18 @@ document.addEventListener('DOMContentLoaded',async()=>{
    cartGroup('salad').querySelector('summary').textContent.includes('4주차 · 월·수·금')&&
    cartGroup('salad').querySelector('h3 strong').textContent===money(cartAmount(categoryItems(activeCart(),'salad')))&&
    byId('mobile-cart-count').textContent==='플랜 2개'&&!cartGroup('salad').querySelector('details').open);
-  cartItems.querySelector('[data-remove-plan="salad"]').click();
+  const removeSalad=cartGroup('salad').querySelector('.cart-plan-header [data-remove-plan="salad"]');
+  check('플랜 금액 옆에 이름이 있는 X 버튼 표시',removeSalad?.textContent==='×'&&
+   removeSalad.previousElementSibling.querySelector('strong')&&removeSalad.getAttribute('aria-label').includes('샐러드'));
+  removeSalad.click();
   check('플랜을 빼면 해당 종류 선택이 초기화',days('salad').length===0&&days('side').length===2&&planForm.elements.period.value==='');
   choose('trial',4);
   menuView('menu');
   byId('open-mobile-cart').click();
-  check('이번 달 화면에서는 주문을 열 수 없고 장바구니는 유지',cartDock.hidden&&!mobileCart.open&&loadShop().cart.length===16);
+  check('이번 달 화면에서는 주문을 열 수 없고 장바구니는 유지',cartDock.hidden&&!mobileCart.open&&loadShop().cart.length===26);
   menuView('order');
   tab('side');
-  check('돌아오면 반찬 플랜과 샐러드 플랜을 그대로 확인',activeCart().length===16&&
+  check('돌아오면 반찬 플랜과 샐러드 플랜을 그대로 확인',activeCart().length===26&&
    planForm.elements.period.value==='trial'&&weekBlock(3).classList.contains('order-trial-week-selected')&&!cartDock.hidden);
 
   const sideDate=days('side')[0];
@@ -207,7 +220,7 @@ document.addEventListener('DOMContentLoaded',async()=>{
   updateCart(activeCart().filter(item=>item.date!==sideDate||item.id!==sideId),'');
   check('배송 세트에서 메뉴가 빠지면 예약 불가',byId('open-checkout').disabled);
   chooseWeek(3);
-  check('같은 플랜을 다시 담으면 빠진 메뉴 복구',activeCart().length===16&&!byId('open-checkout').disabled);
+  check('같은 플랜을 다시 담으면 빠진 메뉴 복구',activeCart().length===26&&!byId('open-checkout').disabled);
   const basic=cartAmount(activeCart());
   const large=activeCart().reduce((sum,item)=>sum+Math.round(shopProducts.get(item.id).price*1.3),0);
   byId('cart-portion-options').querySelector('summary').click();
@@ -227,20 +240,56 @@ document.addEventListener('DOMContentLoaded',async()=>{
   check('모바일에서 같은 장바구니 열림',mobileCart.open&&mobileCart.contains(cartPanel));
   byId('open-checkout').click();
   check('로그인 전 배송 정보 접근을 막고 장바구니를 유지',activeMenu('mypage')&&!authForm.hidden&&
-   !mobileCart.open&&!checkout.open&&checkoutForm.inert&&profileForm.hidden&&activeCart().length===16);
-  authForm.elements.loginPhone.value=loginPhone;
-  authForm.elements.password.value=memberPassword;
-  authForm.requestSubmit();
-  check('동의 없이 가입할 수 없음',!loadMemberData().account&&!isMemberSignedIn());
+   !mobileCart.open&&!checkout.open&&checkoutForm.inert&&profileForm.hidden&&activeCart().length===26);
   await submitAuth();
-  check('배송 주소 없이 가입하면 기존 장바구니의 배송 정보 입력으로 복귀',isMemberSignedIn()&&
-   loadMemberProfile()===null&&activeMenu('order')&&checkout.open&&!checkoutForm.inert);
+  check('가입 전 로그인은 계정을 생성하지 않음',!loadMemberData().account&&!isMemberSignedIn()&&!authForm.hidden);
+  byId('open-member-signup').click();
+  check('로그인 아래 간편 가입을 누르면 별도 회원가입 화면 표시',authForm.hidden&&!profileForm.hidden&&
+   byId('profile-title').textContent==='간편 가입'&&!byId('member-phone-verification').hidden);
+  profileForm.elements.phone.value=loginPhone;
+  byId('verify-member-phone').click();
+  check('통신사 인증 연동 전에는 미인증으로 표시',byId('member-phone-status').textContent.includes('미인증'));
+  byId('back-member-login').click();
+  check('가입 화면에서 로그인으로 돌아감',!authForm.hidden&&profileForm.hidden);
+  byId('open-member-signup').click();
+  await submitSignup(memberPassword,false);
+  check('동의 없이 가입할 수 없음',!loadMemberData().account&&!isMemberSignedIn());
+  await submitSignup('qa-pass');
+  check('7자 비밀번호로는 가입할 수 없음',profileForm.elements.password.minLength===8&&
+   !loadMemberData().account&&!isMemberSignedIn());
+  await submitSignup();
+  check('8자 비밀번호와 필수 배송 정보로 가입하면 기존 장바구니의 배송 정보 입력으로 복귀',isMemberSignedIn()&&
+   loadMemberProfile().unit===profileContact.unit&&loadMemberData().alimtalkConsent&&loadMemberData().account.phoneVerified===false&&
+   activeMenu('order')&&checkout.open&&!checkoutForm.inert&&checkoutContact.phone===loginPhone);
+  check('기본배송지는 주소 입력칸 없이 확인만 표시',byId('checkout-address-choice').hidden&&
+   byId('checkout-address-label').textContent==='기본배송지'&&byId('checkout-address-text').textContent.includes('110동 1002호')&&
+   DELIVERY_CONTACT_FIELDS.every(name=>!checkoutForm.elements[name]));
+  byId('add-checkout-address').click();
+  addressForm.elements.label.value='엄마 집';
+  addressForm.elements.complex.value='artverus-2';
+  addressForm.elements.building.value='205';
+  addressForm.elements.unit.value='1203';
+  const addressAdded=new Promise(resolve=>addressDialog.addEventListener('close',resolve,{once:true}));
+  addressForm.requestSubmit();
+  await addressAdded;
+  const additionalId=loadMemberData().addresses[0].id;
+  check('주문 중 추가배송지 등록 후 선택하고 기본배송지는 유지',checkout.open&&
+   checkoutAddressId===additionalId&&checkoutContact.unit==='1203'&&loadMemberProfile().unit==='1002'&&
+   !byId('checkout-address-choice').hidden&&checkoutAddressSelect.options.length===2);
+  checkoutAddressSelect.value='default';
+  checkoutAddressSelect.dispatchEvent(new Event('change'));
+  check('기본배송지로 전환 가능',checkoutContact.unit==='1002'&&byId('checkout-address-label').textContent==='기본배송지');
+  checkoutAddressSelect.value=additionalId;
+  checkoutAddressSelect.dispatchEvent(new Event('change'));
   check('두 플랜을 한 번에 예약',checkout.open&&!mobileCart.open&&byId('checkout-discount-details').textContent.includes(money(basic)));
   fill();
   checkoutForm.requestSubmit();
   const saved=shopState.orders[0];
-  check('예약은 플랜과 배송 목록을 함께 저장',shopState.orders.length===1&&saved.plans.length===2&&saved.items.length===16&&
-   saved.total===basic&&shopState.cart.length===0&&document.body.dataset.currentPage==='history'&&byId('subscriptions').textContent.includes('1주 체험'));
+  check('예약 반찬에 관리자 준비용 중량을 저장',saved.items.filter(item=>item.category==='side').every(item=>item.weight===shopProducts.get(item.id).weight)&&
+   !byId('subscriptions').textContent.includes('800g'));
+  check('예약은 플랜과 배송 목록을 함께 저장',shopState.orders.length===1&&saved.plans.length===2&&saved.items.length===26&&
+   saved.total===basic&&saved.alimtalkConsent===true&&saved.unit==='1203'&&saved.complex==='artverus-2'&&
+   saved.deliveryAddressId===additionalId&&saved.phone===loginPhone&&shopState.cart.length===0&&document.body.dataset.currentPage==='history'&&byId('subscriptions').textContent.includes('1주 체험'));
   const oldRecord={id:'old-sample',customer:'이전 주문',phone:'010-1111-2222',start:sideDate,category:'side',packsPerShipment:2,address:'이전 주소',schedule:[{date:sideDate,products:[sideId]}],total:10000};
   localStorage.setItem(LEGACY_STORAGE_KEY,JSON.stringify([oldRecord]));
   legacyOrders=loadLegacyOrders();
@@ -255,9 +304,9 @@ document.addEventListener('DOMContentLoaded',async()=>{
   choose('trial',1,'monday');
   navigateTo('history');
   document.querySelector('[data-edit-order]').click();
-  check('기존 예약 수정 중 개인 장바구니 분리',editSession.id===saved.id&&activeCart().length===16&&shopState.cart.length===10);
+  check('기존 예약 수정 중 개인 장바구니 분리',editSession.id===saved.id&&activeCart().length===26&&shopState.cart.length===20);
   byId('cancel-order-edit').click();
-  check('수정 취소가 예약과 개인 장바구니를 보존',!editSession&&shopState.orders[0].id===saved.id&&shopState.cart.length===10);
+  check('수정 취소가 예약과 개인 장바구니를 보존',!editSession&&shopState.orders[0].id===saved.id&&shopState.cart.length===20);
   navigateTo('order');
   testTime='2032-01-28T23:59:59+09:00';
   byId('open-checkout').click();
@@ -348,16 +397,12 @@ document.addEventListener('DOMContentLoaded',async()=>{
   check('할인 정책 이전 예약의 기존 금액은 유지',storedPlans.length===2&&storedPlans.every(plan=>plan.discountRate===0));
 
   menuView('mypage');
-  const profileContact={customer:'가입 테스트 <고객>',phone:loginPhone,complex:'artverus-1',building:'110',unit:'1002'};
-  fillDeliveryContact(profileForm,profileContact);
-  profileForm.requestSubmit();
-  check('마이페이지에서 저장 동의가 있어야 기본 배송 정보 저장',
-   activeMenu('mypage')&&!profileForm.hidden&&byId('history').hidden&&loadMemberProfile()===null);
-  profileForm.elements.consent.checked=true;
-  profileForm.requestSubmit();
-  check('기본 배송 정보 저장 후 입력한 정보를 표시',
+  check('가입 후 기본 배송 정보와 알림톡 동의 표시',
    loadMemberProfile().customer===profileContact.customer&&profileForm.hidden&&
-   byId('profile-name').textContent===profileContact.customer&&byId('profile-address').textContent.includes('110동 1002호'));
+   byId('profile-name').textContent===profileContact.customer&&byId('profile-address').textContent.includes('110동 1002호')&&
+   byId('profile-alimtalk').textContent==='동의함'&&byId('profile-phone-state').textContent.includes('미인증'));
+  check('마이페이지에 추가배송지가 저장됨',byId('profile-address-list').textContent.includes('엄마 집')&&
+   byId('profile-address-list').textContent.includes('205동 1203호'));
 
   byId('sign-out').click();
   check('로그아웃하면 내 정보 입력과 자동 채우기가 잠김',!isMemberSignedIn()&&profileForm.hidden&&
@@ -373,7 +418,7 @@ document.addEventListener('DOMContentLoaded',async()=>{
    profileError.textContent.includes('맞지 않아요')&&checkoutForm.inert);
   await submitAuth();
   byId('open-checkout').click();
-  check('예약을 수정할 때는 해당 예약의 배송 정보 사용',checkout.open&&checkoutForm.elements.customer.value===discounted.customer);
+  check('예약을 수정할 때는 해당 예약의 배송 정보 사용',checkout.open&&sameDeliveryContact(checkoutContact,discounted));
   byId('close-checkout').click();
   byId('cancel-order-edit').click();
 
@@ -382,7 +427,7 @@ document.addEventListener('DOMContentLoaded',async()=>{
   choose('trial',1);
   byId('open-checkout').click();
   check('새 예약에 가입 정보 자동 입력',checkout.open&&
-   DELIVERY_CONTACT_FIELDS.every(name=>checkoutForm.elements[name].value===profileContact[name]));
+   DELIVERY_CONTACT_FIELDS.every(name=>checkoutContact[name]===profileContact[name]));
   byId('close-checkout').click();
   menuView('mypage');
   byId('edit-profile').click();
@@ -394,7 +439,7 @@ document.addEventListener('DOMContentLoaded',async()=>{
   profileForm.requestSubmit();
   menuView('order');
   byId('open-checkout').click();
-  check('저장한 새 주소로 자동 입력 갱신',loadMemberProfile().unit==='1502'&&checkoutForm.elements.unit.value==='1502'&&
+  check('저장한 새 주소로 자동 입력 갱신',loadMemberProfile().unit==='1502'&&checkoutContact.unit==='1502'&&loadMemberData().addresses.length===1&&
    loadShop().orders.find(order=>order.id===discounted.id).unit===discounted.unit);
   const orderCount=shopState.orders.length;
   sessionStorage.removeItem(MEMBER_SESSION_KEY);
@@ -407,8 +452,12 @@ document.addEventListener('DOMContentLoaded',async()=>{
   checkoutForm.elements.consent.checked=true;
   checkoutForm.requestSubmit();
   check('새 예약에 수정한 배송 정보 저장',loadShop().orders[0].unit==='1502'&&
-   loadShop().orders[0].customer===profileContact.customer&&!byId('history').hidden);
+   loadShop().orders[0].customer===profileContact.customer&&loadShop().orders[0].alimtalkConsent===true&&!byId('history').hidden);
 
+  menuView('mypage');
+  byId('profile-address-list').querySelector('[data-remove-address]').click();
+  check('추가배송지 삭제 후에도 이미 예약한 배송 주소는 유지',!loadMemberData().addresses.length&&
+   loadShop().orders.find(order=>order.id===saved.id).unit==='1203');
   menuView('mypage');
   byId('remove-profile').click();
   const profileRemoved=new Promise(resolve=>profileDeleteDialog.addEventListener('close',resolve,{once:true}));
@@ -420,8 +469,10 @@ document.addEventListener('DOMContentLoaded',async()=>{
   localStorage.setItem(MEMBER_PROFILE_KEY,JSON.stringify(profileContact));
   renderMemberProfile();
   check('기존 가입 정보의 배송 주소도 로그인 전에는 숨김',profileForm.hidden&&byId('profile-summary').hidden);
-  await submitAuth();
-  check('기존 가입은 비밀번호를 설정하면 저장된 배송 정보 유지',isMemberSignedIn()&&loadMemberProfile().unit===profileContact.unit);
+  byId('open-member-signup').click();
+  await submitSignup(memberPassword,true,false);
+  check('기존 가입은 비밀번호를 설정하면 저장된 배송 정보 유지, 알림톡 미동의로 가입 가능',isMemberSignedIn()&&
+   loadMemberProfile().unit===profileContact.unit&&!loadMemberData().alimtalkConsent);
 
   const feb=orderWindow(time('2028-01-01T00:00:00+09:00'));
   const febPlan=planDates(feb,'side',{period:'regular',week:1,schedule:'twice'});
@@ -442,7 +493,7 @@ document.addEventListener('DOMContentLoaded',async()=>{
  document.body.replaceChildren(output);
 });'''
 run((app/'index.html').read_text(encoding='utf-8'),probe)
-for case in ['success','empty','failure','unknown','custom','featured']:
+for case in ['success','empty','failure','unknown','custom','featured','side-weight-private']:
     payload={'foods':[{'fdcId':12345,'description':'Test salad','foodNutrients':[{'nutrientId':1008,'value':123,'unitName':'KCAL'},{'nutrientId':1005,'value':0,'unitName':'G'},{'nutrientId':1003,'value':4,'unitName':'G'},{'nutrientId':1093,'value':0.2,'unitName':'G'}]}]} if case=='success' else {'foods':[]}
     mock="window.qaRequest='';window.fetch=async(url)=>{qaRequest=url;return {ok:true,json:async()=>("+json.dumps(payload)+")}};"
     if case=='failure':mock="window.fetch=async()=>({ok:false,status:429});"
@@ -455,8 +506,9 @@ if(kind==='failure')check('429 오류와 상세 유지',document.querySelector('
 if(kind==='unknown')check('잘못된 상품',document.querySelector('#product-detail').textContent.includes('상품을 찾을 수 없습니다'));
 if(kind==='custom')check('직접 추가한 상품은 저장한 정보로 상세 표시',document.querySelector('#product-detail').textContent.includes('새 반찬 <샘플>')&&document.querySelector('.detail-price').textContent==='7,100원'&&document.querySelector('.api-section').hidden);
 if(kind==='featured')check('홈에서 소개한 국 사진은 상품 상세에도 표시',document.querySelector('.detail-photo').getAttribute('src')==='assets/home-beef-seaweed-soup.jpg'&&document.querySelector('.detail-hero h1').textContent==='소고기 미역국'&&document.querySelector('.api-section').hidden);
+if(kind==='side-weight-private')check('고객용 반찬 상품 상세는 가격만 표시하고 중량·영양정보는 숨김',document.querySelector('.detail-price').textContent==='2,800원'&&!document.querySelector('#product-detail').textContent.includes('150g')&&document.querySelector('.api-section').hidden);
 check('상세 JS 오류 없음',qaErrors.length===0);}catch(e){checks.push({name:String(e),ok:false});}document.body.innerHTML='<pre id="qa-result">'+JSON.stringify(checks)+'</pre>';},50));""".replace('CASE',case)
-    run(source,probe,'?id='+({'unknown':'unknown','custom':'qa-menu','featured':'beef-seaweed-soup'}.get(case,'green')))
+    run(source,probe,'?id='+({'unknown':'unknown','custom':'qa-menu','featured':'beef-seaweed-soup','side-weight-private':'seaweed-flakes'}.get(case,'green')))
 
 admin_probe=r'''
 document.addEventListener('DOMContentLoaded',()=>{
@@ -479,16 +531,17 @@ document.addEventListener('DOMContentLoaded',()=>{
    prepPanel.hidden&&!deliveryPanel.hidden&&document.activeElement===deliveryTab&&
    deliveryTab.getAttribute('aria-selected')==='true'&&filter.elements.date.value===today);
   const sample={cart:[{id:'green'}],orders:[{
-   id:'sample',customer:'테스트 <고객>',phone:'010-1234-5678',complex:'artverus-1',building:'101',unit:'1203',
+   id:'sample',customer:'테스트 <고객>',phone:'010-1234-5678',complex:'artverus-1',building:'101',unit:'1203',alimtalkConsent:true,
    items:[
     {date:'2026-12-17',category:'salad',name:'그린 샐러드',price:8900,portion:1},
-    {date:'2026-12-18',category:'side',name:'김자반',price:4350,portion:1.5}
+    {date:'2026-12-18',category:'side',name:'김자반',price:4350,portion:1.5,weight:150}
    ]
   }]};
   localStorage.setItem('plating.orders.v1',JSON.stringify(sample));
   filter.elements.date.value='';
   renderAdmin();
   check('예약의 두 배송일과 정보 표시',results.querySelectorAll('.admin-day').length===2&&results.textContent.includes('테스트 <고객>')&&results.textContent.includes('101동 1203호')&&results.textContent.includes('1.5배'));
+  check('관리자 배송 목록에서 예약 당시 알림톡 수신 동의 확인',results.querySelectorAll('.admin-card')[0].textContent.includes('예약 시 알림톡 수신 동의'));
   const first=results.querySelector('[data-delivery]');
   first.value='delivered';
   first.dispatchEvent(new Event('change',{bubbles:true}));
@@ -527,7 +580,8 @@ document.addEventListener('DOMContentLoaded',()=>{
    [...prepResults.querySelectorAll('[scope=rowgroup]')].map(cell=>cell.textContent).join('|')==='반찬|샐러드'&&
    prepSummary.textContent.includes('배송 4건 · 메뉴 4종 · 포장 8팩'));
   check('같은 메뉴의 이전 예약과 현재 예약, 포장 수와 조리량 합산',
-   [...menuCells('김자반')].slice(1,5).map(cell=>cell.textContent).join('|')==='4팩|1팩|5팩|5.5');
+   [...menuCells('김자반')].slice(1,4).map(cell=>cell.textContent).join('|')==='4팩|1팩|5팩'&&
+   menuCells('김자반')[4].firstChild.textContent==='5.5'&&menuCells('김자반')[4].textContent.includes('225g (확인분)'));
   check('인쇄용 표에 완료 확인란이 있고 고객 정보는 제외',
    prepResults.querySelectorAll('td.admin-prep-check span').length===4&&!prepResults.textContent.includes('010-5555-4444'));
   let printCalls=0;
@@ -595,6 +649,7 @@ document.addEventListener('DOMContentLoaded',()=>{
   const dates=[...planPanel.querySelectorAll('[data-menu-date]')].map(item=>item.dataset.menuDate);
   check('식단 편성 탭에 다음 달 평일 달력 표시',!planPanel.hidden&&prepPanel.hidden&&deliveryPanel.hidden&&
    dates.length===8&&dates.every(date=>isDeliveryDate(date,'side')));
+  check('관리자 반찬 메뉴 목록에는 메뉴별 가격과 중량을 표시',planPanel.querySelector('[data-menu-id="beef-seaweed-soup"]').textContent.includes('7,900원 · 800g'));
   editor.elements.name.value='새 반찬 <샘플>';
   editor.elements.price.value='3900';
   editor.requestSubmit();
@@ -623,6 +678,72 @@ document.addEventListener('DOMContentLoaded',()=>{
   check('날짜에서만 메뉴 빼기',!menuForDate(dates[0],'side').length&&menuForDate(dates[1],'side').join()===menuId&&menuRow());
   check('저장한 식단은 브라우저에서 다시 읽을 수 있음',
    readMenuPlan().months[dates[1].slice(0,7)][dates[1]].side[0]===menuId&&readMenuPlan().items[0].price===5200);
+
+  // 매출은 현재 상품가가 아니라 저장한 예약 금액으로 집계합니다.
+  localStorage.setItem(orderKey,JSON.stringify({orders:[],cart:[]}));
+  localStorage.setItem(legacyKey,'[]');
+  document.getElementById('admin-sales-tab').click();
+  const salesTotal=()=>salesMetrics.querySelector('[data-sales-total]').textContent;
+  const complexTotal=id=>salesMaps.querySelector(`[data-sales-map="${id}"] [data-map-complex-total]`).textContent;
+  const categoryTotal=category=>salesMetrics.querySelector(`[data-sales-category="${category}"]`).textContent;
+  const pin=(id,building)=>salesMaps.querySelector(`[data-sales-map="${id}"] [data-sales-building="${building}"]`);
+  check('매출 현황 탭과 빈 예약 상태 표시',!salesPanel.hidden&&planPanel.hidden&&salesTotal()==='0원'&&
+   salesStatus.textContent.includes('예약이 없습니다')&&!salesMaps.closest('section').hidden);
+  check('매출 현황 진입 시 두 단지 약도 바로 표시',
+   salesMaps.querySelectorAll('[data-sales-map="artverus-1"] [data-sales-building]').length===12&&
+   salesMaps.querySelectorAll('[data-sales-map="artverus-2"] [data-sales-building]').length===9&&
+   pin('artverus-1','101').textContent.includes('0원')&&pin('artverus-2','209').textContent.includes('0원'));
+  const zoom=salesMaps.querySelector('[data-sales-map="artverus-1"] [data-sales-zoom]');
+  zoom.click();
+  check('약도 확대 및 전체 보기 전환',zoom.getAttribute('aria-pressed')==='true'&&
+   document.getElementById('sales-map-artverus-1').classList.contains('is-enlarged'));
+  zoom.click();
+  const salesFixture={cart:[{id:'chicken'}],orders:[
+   {id:'sales-a',createdAt:'2032-01-14T15:00:00Z',complex:'artverus-1',building:'103',unit:'1203',customer:'매출 비공개 고객',total:26500,
+    items:[{date:'2032-02-04',id:'chicken',category:'salad',regularPrice:7700,price:6500},{date:'2032-02-04',category:'side',price:20000}]},
+   {id:'sales-b',createdAt:'2032-01-31T15:00:00Z',complex:'artverus-2',building:'206',total:12500,
+    items:[{date:'2032-03-01',category:'salad',price:8000},{date:'2032-03-01',category:'side',price:4500}]},
+   {id:'sales-c',createdAt:'2032-01-20T00:00:00Z',complex:'artverus-1',building:'0103',total:7000,items:[{date:'2032-02-04',category:'salad',price:7000}]},
+   {id:'sales-unmapped',createdAt:'2032-01-20T00:00:00Z',complex:'artverus-2',building:'299',total:3000,items:[{date:'2032-02-04',category:'side',price:3000}]},
+   {id:'sales-unlocated',createdAt:'2032-01-20T00:00:00Z',total:4000,items:[{date:'2032-02-04',category:'side',price:4000}]},
+   {id:'sales-missing',complex:'artverus-1',building:'105',items:[{date:'2032-02-04',category:'salad'}]}
+  ]};
+  localStorage.setItem(orderKey,JSON.stringify(salesFixture));
+  localStorage.setItem(legacyKey,JSON.stringify([
+   {id:'sales-legacy',createdAt:'2032-01-22T00:00:00Z',category:'salad',total:8900,address:'대구 동구 화랑로108길 42',addressDetail:'103동 1203호',schedule:[{date:'2032-02-04',products:['green']}]},
+   {id:'sales-legacy-mix',createdAt:'2032-01-22T00:00:00Z',complexId:'artverus-2',building:'209',total:10000,quantities:{salad:1,side:1},
+    schedule:[{date:'2032-02-04',menus:{salad:{products:['green']},side:{products:['seaweed-flakes']}}}]}
+  ]));
+  window.dispatchEvent(new StorageEvent('storage',{key:orderKey}));
+  check('전체·샐러드·반찬 매출은 저장 가격과 일치하고 이전 복합 예약은 미분류로 보존',salesTotal()==='71,900원'&&
+   categoryTotal('salad')==='30,400원'&&categoryTotal('side')==='31,500원'&&
+   salesCategoryNote.textContent.includes('10,000원')&&salesCategoryNote.textContent.includes('확인이 필요한 예약 1건'));
+  check('1·2단지 매출과 단지 미확인 금액의 합계가 전체 매출과 일치',complexTotal('artverus-1')==='42,400원'&&
+   complexTotal('artverus-2')==='25,500원'&&salesLocationNote.textContent.includes('4,000원'));
+  check('두 단지 약도에 현재 매출과 상대 매출 색상, 상위 동이 반영',pin('artverus-1','103').textContent.includes('42,400원')&&
+   pin('artverus-1','103').dataset.level==='3'&&pin('artverus-2','206').textContent.includes('12,500원')&&
+   salesRanking.querySelector('li').textContent.includes('103동')&&salesRanking.querySelector('li').textContent.includes('42,400원'));
+  pin('artverus-2','209').click();
+  check('약도 동을 선택하면 해당 동의 합계와 매출 구성을 표시',pin('artverus-2','209').getAttribute('aria-pressed')==='true'&&
+   document.getElementById('sales-inspector-artverus-2').textContent.includes('209동')&&
+   document.getElementById('sales-inspector-artverus-2').textContent.includes('10,000원')&&
+   document.getElementById('sales-inspector-artverus-2').textContent.includes('기타·미분류'));
+  check('약도에 없는 동은 매출 표에 포함하며 고객 이름과 호수는 매출 화면에 표시하지 않음',
+   salesMaps.querySelector('[data-sales-map="artverus-2"] .sales-building-table').textContent.includes('299동 (약도 외)')&&
+   !salesPanel.textContent.includes('매출 비공개 고객')&&!salesPanel.textContent.includes('1203호'));
+  salesPeriod.value='2032-02';
+  salesPeriod.dispatchEvent(new Event('change',{bubbles:true}));
+  check('예약월 선택은 서울 기준으로 전체 카드와 상세 약도를 함께 갱신',salesTotal()==='12,500원'&&
+   complexTotal('artverus-1')==='0원'&&pin('artverus-2','206').textContent.includes('12,500원')&&pin('artverus-2','209').textContent.includes('0원'));
+  salesPeriod.value='all';
+  salesPeriod.dispatchEvent(new Event('change',{bubbles:true}));
+  salesFixture.orders=salesFixture.orders.filter(order=>order.id!=='sales-a');
+  localStorage.setItem(orderKey,JSON.stringify(salesFixture));
+  window.dispatchEvent(new StorageEvent('storage',{key:orderKey}));
+  check('예약 취소·삭제 반영 시 매출 감소 및 장바구니 보존',salesTotal()==='45,400원'&&
+   pin('artverus-1','103').textContent.includes('15,900원')&&read(orderKey,{}).cart.length===1);
+  check('기간 변경과 예약 삭제 후에도 두 단지 약도와 매출 요약을 함께 표시',
+   !salesMaps.closest('section').hidden&&salesMaps.querySelectorAll('[data-sales-map]').length===2&&salesMetrics.querySelector('[data-sales-total]'));
   check('JS 오류 없음',qaErrors.length===0);
  }catch(error){checks.push({name:String(error),ok:false});}
  const pre=document.createElement('pre');

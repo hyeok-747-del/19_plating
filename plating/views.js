@@ -19,6 +19,7 @@ function navigateTo(page,push=true){
   else link.removeAttribute('aria-current');
  });
  if(profileDeleteDialog.open&&page!=='mypage')profileDeleteDialog.close('cancel');
+ if(page==='mypage')renderMemberProfile();
  if(sectionPage==='order')document.getElementById('order-title').textContent=PAGE_TITLES[page];
  document.title=PAGE_TITLES[page]+' · PLATING';
  document.body.dataset.currentPage=page;

@@ -6,6 +6,7 @@ const RESERVATION_START_DAY = 1;
 const RESERVATION_END_DAY = 28;
 const SIDE_SCHEDULES = {twice:DELIVERY_WEEKDAYS.side,monday:[1],thursday:[4]};
 const ONCE_WEEKLY_DISCOUNT = 10;
+const SIDE_TWICE_WEEKLY_DISCOUNT = 20;
 const REGULAR_DISCOUNT = 15;
 const LARGE_PORTION_SURCHARGE = 30;
 const shopProducts = menuProducts;
@@ -23,20 +24,20 @@ const mobileCart = byId('mobile-cart-dialog');
 const cartPanel = byId('order-cart');
 const cartDock = byId('order-cart-dock');
 const mobileLayout = matchMedia('(max-width: 1080px)');
-const deliveryFieldNames = [...DELIVERY_CONTACT_FIELDS,'deliveryNotes'];
+const checkoutAddressSelect = byId('checkout-address-select');
 let orderCategory = 'side';
 let shownWindow = orderWindow();
 let bookingView = false;
 let checkedAllergens = [];
 let editSession = null;
-let checkoutProfile = null;
+let checkoutAddressId = 'default';
+let checkoutContact = null;
 let pendingDeliveryAction = null;
 let pendingDeletion = null;
 let shopState = loadShop();
 let legacyOrders = loadLegacyOrders();
 let planChoices = choicesForCart(shopState.cart,orderWindow());
 
-addDeliveryOptions(checkoutForm.elements.complex);
 byId('order-allergen-options').innerHTML = ALLERGENS.map(name =>
  `<label><input type="checkbox" value="${name}">${name}</label>`
 ).join('');
@@ -145,7 +146,7 @@ function updateCart(items,message,focusKey){
 function orderItemProduct(item){
  const product = shopProducts.get(item.id);
  const saved = editSession?.originalItems.get(cartKey(item.date,item.id));
- return saved?{...product,name:saved.name??product.name,price:saved.unitPrice??product.price}:product;
+ return saved?{...product,name:saved.name??product.name,price:saved.unitPrice??product.price,...(product.category==='side'?{weight:saved.weight}:{})}:product;
 }
 
 function itemPrice(item){
@@ -229,7 +230,7 @@ function pricePlan(items,plan){
  let discountRate = 0;
  if(previous)discountRate=previous.discountRate;
  else if(plan?.period==='regular'){
-  discountRate=plan.category==='side'&&plan.schedule!=='twice'?ONCE_WEEKLY_DISCOUNT:REGULAR_DISCOUNT;
+  discountRate=plan.category==='side'?(plan.schedule==='twice'?SIDE_TWICE_WEEKLY_DISCOUNT:ONCE_WEEKLY_DISCOUNT):REGULAR_DISCOUNT;
  }
  const regularTotal = cartAmount(items);
  const discount = discountFor(regularTotal,discountRate);
@@ -269,7 +270,8 @@ function pricedReservationItems(groups){
    const nextDiscount = discountFor(subtotal,group.discountRate);
    const price = regularPrice-(nextDiscount-runningDiscount);
    runningDiscount=nextDiscount;
-   return {...item,name:product.name,category:product.category,unitPrice:product.price,regularPrice,price};
+   const weight = product.category==='side'&&Number.isSafeInteger(product.weight)&&product.weight>0?{weight:product.weight}:{};
+   return {...item,name:product.name,category:product.category,unitPrice:product.price,regularPrice,price,...weight};
   });
  });
 }
@@ -410,7 +412,7 @@ function renderCalendar(range=orderWindow()){
   else if(saved)status='✓ 담김';
   else if(previewDay)status='플랜 배송일';
   const state = saved?'order-day-selected':previewDay?'order-day-preview':'';
-  markup.push(`<article class="order-day ${menu.length?'':'order-day-closed'} ${state}" data-calendar-date="${date}">
+  markup.push(`<article class="order-day ${menu.length?'':'order-day-closed'} ${state}" data-calendar-date="${date}" data-ships="${ships}">
    <div class="order-day-content">
     <span class="order-day-heading"><time datetime="${date}"><strong>${day}</strong><span>${formatDay(date)}</span></time><span class="order-day-state">${status}</span></span>
    <span class="order-day-menu" id="day-menu-${date}">${menu.map(id=>{
@@ -481,7 +483,7 @@ function renderCart(focusKey,range){
  else if(items.length)cartMessage=`배송 ${deliveryCount(items)}일 · 배송비 무료`;
  byId('cart-delivery-count').textContent = cartMessage;
  byId('open-checkout').disabled = !items.length||partial||!canBook||noLongerAvailable(items,range);
- byId('open-checkout').textContent = editSession?'수정한 예약 확인 ↗':isMemberSignedIn()?'배송 정보 입력 ↗':'로그인 후 배송 정보 입력 ↗';
+ byId('open-checkout').textContent = editSession?'수정한 예약 확인 ↗':isMemberSignedIn()?'배송지 확인 ↗':'로그인 후 배송지 확인 ↗';
  if(!items.length){
   cartItems.innerHTML = '<p class="cart-empty">아직 담은 플랜이 없어요.</p>';
   if(focusKey?.where==='cart'){
@@ -514,14 +516,14 @@ function renderCart(focusKey,range){
    </div>`
   ).join('');
   return `<section class="cart-category" data-cart-category="${category}">
-   <h3><span>${SUBSCRIPTION_NAMES[category]}${planName}</span><strong>${money(total)}</strong></h3>
-   <div class="cart-plan-tools">
-    <details class="cart-plan-details"${expanded.has(category)?' open':''}>
-     <summary>${caption} · 메뉴 보기</summary>
-     ${rows}
-    </details>
-    <button type="button" class="text-button" data-remove-plan="${category}" aria-label="${SUBSCRIPTION_NAMES[category]} 플랜 빼기">플랜 빼기</button>
+   <div class="cart-plan-header">
+    <h3><span>${SUBSCRIPTION_NAMES[category]}${planName}</span><strong>${money(total)}</strong></h3>
+    <button type="button" class="cart-plan-remove" data-remove-plan="${category}" aria-label="${SUBSCRIPTION_NAMES[category]} 플랜 빼기" title="플랜 빼기">×</button>
    </div>
+   <details class="cart-plan-details"${expanded.has(category)?' open':''}>
+    <summary>${caption} · 메뉴 보기</summary>
+    ${rows}
+   </details>
   </section>`;
  }).join('');
  if(focusKey?.where==='cart'){
@@ -645,33 +647,74 @@ function closedReservationMessage(range){
  return `${formatDay(range.opensOn)}부터 식단을 보고 예약할 수 있어요.`;
 }
 
-function prefillCheckoutContact(){
- if(editSession)return;
- const isBlank = DELIVERY_CONTACT_FIELDS.every(name=>!checkoutForm.elements[name].value.trim());
- const isAutofilled = checkoutProfile&&DELIVERY_CONTACT_FIELDS.every(name=>checkoutForm.elements[name].value===checkoutProfile[name]);
- if(!isBlank&&!isAutofilled)return;
- checkoutProfile=loadMemberProfile();
- fillDeliveryContact(checkoutForm,checkoutProfile);
+function sameDeliveryContact(a,b){
+ return !!a&&!!b&&DELIVERY_CONTACT_FIELDS.every(name=>a[name]===b[name]);
 }
+
+function checkoutAddressChoices(){
+ const choices=memberDeliveryAddresses();
+ if(choices.length&&editSession?.delivery&&!choices.some(choice=>sameDeliveryContact(choice.contact,editSession.delivery))){
+  choices.push({id:'previous',label:'예약 당시 배송지',contact:editSession.delivery});
+ }
+ return choices;
+}
+
+function renderCheckoutAddress(){
+ const choices=checkoutAddressChoices();
+ const selected=choices.find(choice=>choice.id===checkoutAddressId)??choices[0];
+ checkoutAddressId=selected?.id??'default';
+ checkoutContact=selected?.contact??null;
+ checkoutAddressSelect.replaceChildren(...choices.map(choice=>new Option(
+  `${choice.label} · ${choice.contact.building}동 ${choice.contact.unit}호`,choice.id
+ )));
+ checkoutAddressSelect.value=selected?.id??'';
+ byId('checkout-address-choice').hidden=choices.length<=1;
+ byId('checkout-address-label').textContent=selected?.label??'';
+ byId('checkout-address-text').textContent=checkoutContact?deliveryAddressText(checkoutContact):'';
+ byId('checkout-contact-text').textContent=checkoutContact?`${checkoutContact.customer} · ${checkoutContact.phone}`:'';
+}
+
+checkoutAddressSelect.addEventListener('change',()=>{
+ checkoutAddressId=checkoutAddressSelect.value;
+ renderCheckoutAddress();
+});
+byId('add-checkout-address').addEventListener('click',()=>{
+ openAdditionalAddress(id=>{
+  if(!checkout.open||!isMemberSignedIn())return;
+  if(id)checkoutAddressId=id;
+  renderCheckoutAddress();
+ });
+});
 
 function requestDeliveryLogin(resume){
  pendingDeliveryAction=resume;
  navigateTo('mypage');
- renderMemberProfile();
- profileStatus.textContent='배송 정보를 입력하려면 먼저 로그인해 주세요.';
+ profileStatus.textContent='배송지를 확인하려면 먼저 로그인해 주세요.';
  authForm.elements.loginPhone.focus();
 }
 
 function resetCheckoutForm(){
  checkoutForm.reset();
- checkoutProfile=null;
+ checkoutAddressId='default';
+ checkoutContact=null;
+ renderCheckoutAddress();
 }
 
 function syncDeliveryAccess(){
  const signedIn = isMemberSignedIn();
  checkoutForm.inert=!signedIn;
- if(signedIn)return;
+ if(signedIn){
+  if(checkout.open){
+   const delivery=checkoutAddressChoices().find(choice=>choice.id===checkoutAddressId)?.contact;
+   if(!sameDeliveryContact(delivery,checkoutContact)){
+    checkout.close();
+    byId('cart-error').textContent='등록된 배송지가 변경됐어요. 배송지를 다시 확인해 주세요.';
+   }else renderCheckoutAddress();
+  }
+  return;
+ }
  if(checkout.open)checkout.close();
+ if(addressDialog.open)addressDialog.close();
  if(editSession)endEdit();
  resetCheckoutForm();
 }
@@ -705,8 +748,9 @@ function openCheckout(){
  byId('checkout-error').textContent='';
  byId('checkout-order-summary').textContent=`${monthLabel.format(monthOf(range.firstDay))} 배송 ${deliveryCount(items)}일 · 메뉴 ${items.length}개`;
  byId('checkout-discount-details').innerHTML=pricingBreakdown(pricing,true);
- prefillCheckoutContact();
+ renderCheckoutAddress();
  checkout.showModal();
+ checkout.scrollTop=0;
 }
 byId('open-checkout').addEventListener('click',openCheckout);
 byId('close-checkout').addEventListener('click',()=>checkout.close());
@@ -733,7 +777,12 @@ checkoutForm.addEventListener('submit',event=>{
   error.textContent='배송 식단이나 일정이 변경됐어요. 플랜을 다시 선택해 주세요.';
   return;
  }
- const delivery = readDeliveryContact(checkoutForm);
+ const delivery = checkoutAddressChoices().find(choice=>choice.id===checkoutAddressId)?.contact;
+ if(!sameDeliveryContact(delivery,checkoutContact)){
+  renderCheckoutAddress();
+  error.textContent='등록된 배송지가 변경됐어요. 배송지를 확인한 후 다시 예약해 주세요.';
+  return;
+ }
  if(!delivery||!checkoutForm.elements.consent.checked){
   error.textContent='배송 정보와 내역 저장 동의를 확인해 주세요.';
   return;
@@ -747,6 +796,8 @@ checkoutForm.addEventListener('submit',event=>{
  const pricing = cartPricing(items,range);
  const order = {
   ...delivery,
+  deliveryAddressId:checkoutAddressId,
+  alimtalkConsent:memberAlimtalkConsentFor(delivery.phone),
   deliveryNotes:checkoutForm.elements.deliveryNotes.value.trim(),
   id:previous?.id||crypto.randomUUID(),
   createdAt:previous?.createdAt||timestamp,
@@ -794,11 +845,13 @@ function startEdit(order){
   return;
  }
  if(editSession)endEdit();
- const fields = Object.fromEntries(deliveryFieldNames.map(name=>[name,checkoutForm.elements[name].value]));
  const originalItems = new Map(order.items.map(item=>[cartKey(item.date,item.id),item]));
- editSession={id:order.id,updatedAt:order.updatedAt,firstDay:range.firstDay,items:cleanCart(order.items,range),originalItems,originalPlans,fields,consent:checkoutForm.elements.consent.checked};
+ const delivery=normalizeDeliveryContact(order);
+ editSession={id:order.id,updatedAt:order.updatedAt,firstDay:range.firstDay,items:cleanCart(order.items,range),originalItems,originalPlans,delivery,
+  addressId:checkoutAddressId,notes:checkoutForm.elements.deliveryNotes.value,consent:checkoutForm.elements.consent.checked};
  planChoices=choicesForCart(editSession.items,range);
- deliveryFieldNames.forEach(name=>checkoutForm.elements[name].value=order[name]||'');
+ checkoutAddressId=checkoutAddressChoices().find(choice=>sameDeliveryContact(choice.contact,delivery))?.id??'default';
+ checkoutForm.elements.deliveryNotes.value=order.deliveryNotes||'';
  checkoutForm.elements.consent.checked=false;
  const first = [...editSession.items].sort((a,b)=>a.date.localeCompare(b.date))[0];
  orderCategory=shopProducts.get(first.id).category;
@@ -806,7 +859,8 @@ function startEdit(order){
 }
 
 function endEdit(){
- deliveryFieldNames.forEach(name=>checkoutForm.elements[name].value=editSession.fields[name]);
+ checkoutAddressId=editSession.addressId;
+ checkoutForm.elements.deliveryNotes.value=editSession.notes;
  checkoutForm.elements.consent.checked=editSession.consent;
  editSession=null;
  planChoices=choicesForCart(shopState.cart,orderWindow());

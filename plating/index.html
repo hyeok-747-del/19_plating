@@ -8,15 +8,15 @@
       content="용계역 푸르지오 아츠베르 1·2단지에 아침 배송하는 플레팅 국·반찬과 샐러드 정기배송"
     />
     <title>PLATING · 매일의 건강을 플레이팅하다</title>
-    <link rel="stylesheet" href="style.css?v=12" />
-    <link rel="stylesheet" href="order.css?v=26" />
-    <script defer src="products.js?v=12"></script>
+    <link rel="stylesheet" href="style.css?v=13" />
+    <link rel="stylesheet" href="order.css?v=30" />
+    <script defer src="products.js?v=13"></script>
     <script defer src="menu-data.js"></script>
     <script defer src="menu-store.js?v=2"></script>
     <script defer src="delivery-config.js?v=2"></script>
-    <script defer src="profile.js?v=2"></script>
-    <script defer src="order.js?v=29"></script>
-    <script defer src="views.js?v=14"></script>
+    <script defer src="profile.js?v=5"></script>
+    <script defer src="order.js?v=34"></script>
+    <script defer src="views.js?v=15"></script>
   </head>
   <body>
     <div class="announcement">
@@ -161,7 +161,7 @@
           <div>
             <h2 id="home-sides-title">국과 반찬을 한 상으로</h2>
             <p>
-              국 1종, 메인반찬 2종, 밑반찬 2종으로 구성한 식단을 만나보세요.
+              국·찌개 2종, 메인 요리 2종, 일반 반찬 4종, 밑반찬 2종을 담은 10종 식단을 1회 52,900원에 만나보세요.
             </p>
           </div>
           <a class="secondary" href="index.html?page=menu"
@@ -245,7 +245,7 @@
                         횟수를 선택해 주세요
                       </option>
                       <option value="once">주 1회 · 10% 할인</option>
-                      <option value="twice">주 2회 · 15% 할인</option>
+                      <option value="twice">주 2회 · 20% 할인</option>
                     </select>
                   </label>
                   <label
@@ -281,6 +281,7 @@
               <div id="order-calendar-board">
                 <div class="calendar-context">
                   <p id="order-calendar-hint"></p>
+                  <p class="order-mobile-hint">배송일만 표시</p>
                 </div>
                 <div
                   id="order-weekdays"
@@ -433,16 +434,15 @@
               </label>
               <label>
                 비밀번호
-                <input name="password" type="password" required minlength="15" maxlength="128" aria-describedby="member-password-hint" />
+                <input name="password" type="password" required minlength="8" maxlength="128" autocomplete="current-password" />
               </label>
             </div>
-            <p class="profile-note" id="member-password-hint">비밀번호는 15자 이상으로 설정해 주세요.</p>
-            <label class="consent" id="member-auth-consent">
-              <input name="consent" type="checkbox" required />
-              간편 가입 정보를 이 브라우저에 저장하는 데 동의합니다.
-            </label>
             <div class="profile-actions">
-              <button class="button" type="submit" id="submit-member-auth">가입하고 로그인</button>
+              <button class="button" type="submit" id="submit-member-auth">로그인</button>
+            </div>
+            <div class="member-join-prompt">
+              <span>처음 이용하시나요?</span>
+              <button class="secondary" type="button" id="open-member-signup">간편 가입하기</button>
             </div>
           </form>
           <form id="profile-form" method="post" hidden>
@@ -464,6 +464,10 @@
                   placeholder="010-1234-5678"
                   autocomplete="tel-national"
               /></label>
+            </div>
+            <div id="member-phone-verification" class="member-phone-verification" hidden>
+              <button class="secondary" type="button" id="verify-member-phone">통신사 본인인증</button>
+              <p id="member-phone-status" class="small muted" role="status">본인인증 서비스 연동 예정</p>
             </div>
             <fieldset class="profile-address-fields">
               <legend>배송 주소</legend>
@@ -493,10 +497,18 @@
                 /></label>
               </div>
             </fieldset>
+            <div id="member-signup-password" class="member-signup-password" hidden>
+              <label>비밀번호<input name="password" type="password" required minlength="8" maxlength="128" autocomplete="new-password" aria-describedby="member-password-hint" /></label>
+              <p class="small muted" id="member-password-hint">로그인에 사용할 비밀번호는 8자 이상으로 설정해 주세요.</p>
+            </div>
             <label class="consent" id="profile-consent">
               <input name="consent" type="checkbox" required />
               이름, 휴대전화 번호, 배송 주소를 이 브라우저에 저장하는 데
               동의합니다.
+            </label>
+            <label class="consent">
+              <input name="alimtalkConsent" type="checkbox" />
+              카카오톡 배송 완료 알림 수신에 동의합니다. (선택)
             </label>
             <div class="profile-actions">
               <button class="button" type="submit" id="save-profile">
@@ -510,6 +522,7 @@
               >
                 취소
               </button>
+              <button class="secondary" type="button" id="back-member-login" hidden>로그인으로 돌아가기</button>
             </div>
           </form>
           <div id="profile-summary" hidden>
@@ -520,16 +533,27 @@
               </div>
               <div>
                 <dt>휴대전화 번호</dt>
-                <dd id="profile-phone"></dd>
+                <dd><span id="profile-phone"></span><small id="profile-phone-state" class="profile-phone-state"></small></dd>
               </div>
               <div>
-                <dt>배송 주소</dt>
+                <dt>기본배송지</dt>
                 <dd id="profile-address"></dd>
               </div>
+              <div>
+                <dt>알림톡 수신</dt>
+                <dd id="profile-alimtalk"></dd>
+              </div>
             </dl>
+            <section class="address-book" aria-labelledby="address-book-title">
+              <div class="address-book-heading">
+                <h3 id="address-book-title">추가배송지</h3>
+                <button class="secondary" type="button" id="add-profile-address">+ 주소지 추가하기</button>
+              </div>
+              <div id="profile-address-list"></div>
+            </section>
           </div>
           <div class="profile-actions" id="member-profile-actions" hidden>
-            <button class="secondary" type="button" id="edit-profile" hidden>배송 정보 수정</button>
+            <button class="secondary" type="button" id="edit-profile" hidden>기본 배송 정보 수정</button>
             <button class="text-button danger" type="button" id="remove-profile">가입 정보 삭제</button>
           </div>
           <p id="profile-error" class="form-error" role="alert"></p>
@@ -588,7 +612,7 @@
       aria-labelledby="remove-profile-title"
     >
       <h2 id="remove-profile-title">가입 정보를 삭제할까요?</h2>
-      <p>이 브라우저에 저장한 로그인 계정과 기본 배송 정보를 삭제합니다.</p>
+      <p>이 브라우저에 저장한 로그인 계정과 등록한 배송지를 삭제합니다.</p>
       <form class="profile-actions" method="dialog">
         <button class="secondary" value="cancel" autofocus>취소</button>
         <button class="button" value="delete">가입 정보 삭제</button>
@@ -599,6 +623,26 @@
       id="mobile-cart-dialog"
       aria-labelledby="cart-title"
     ></dialog>
+    <dialog class="order-dialog" id="additional-address-dialog" aria-labelledby="additional-address-title">
+      <div class="checkout-heading">
+        <h2 id="additional-address-title">추가배송지 등록</h2>
+        <button class="secondary" type="button" id="cancel-add-address">닫기</button>
+      </div>
+      <p class="small muted">주문자 이름과 연락처는 가입 정보를 사용합니다.</p>
+      <form id="additional-address-form" method="post">
+        <label>배송지 이름 (선택)<input name="label" maxlength="24" placeholder="예: 엄마 집" /></label>
+        <fieldset class="profile-address-fields">
+          <legend>배송 주소</legend>
+          <label>단지<select name="complex" required><option value="">단지를 선택해 주세요</option></select></label>
+          <div class="form-grid profile-fields">
+            <label>아파트 동<input name="building" required inputmode="numeric" pattern="[0-9]{1,4}" maxlength="4" placeholder="예: 101" /></label>
+            <label>호수<input name="unit" required inputmode="numeric" pattern="[0-9]{1,5}" maxlength="5" placeholder="예: 1203" /></label>
+          </div>
+        </fieldset>
+        <p class="form-error" id="additional-address-error" role="alert"></p>
+        <button class="button" type="submit">배송지 저장</button>
+      </form>
+    </dialog>
     <dialog
       class="order-dialog checkout-dialog"
       id="checkout-dialog"
@@ -621,50 +665,18 @@
         아래 배송 정보는 장바구니에 담은 모든 날짜에 적용됩니다.
       </p>
       <form id="checkout-form" method="post" inert>
-        <div class="form-grid">
-          <label
-            >이름<input
-              name="customer"
-              required
-              maxlength="40"
-              autocomplete="name"
-          /></label>
-          <label
-            >휴대전화 번호<input
-              name="phone"
-              type="tel"
-              required
-              pattern="01[016789]-?[0-9]{3,4}-?[0-9]{4}"
-              maxlength="13"
-              placeholder="010-1234-5678"
-              autocomplete="tel-national"
-          /></label>
-        </div>
         <section class="delivery-check" aria-labelledby="delivery-title">
-          <h3 id="delivery-title">용계역 푸르지오 아츠베르</h3>
-          <label for="delivery-complex">단지</label>
-          <select id="delivery-complex" name="complex" required>
-            <option value="">단지를 선택해 주세요</option>
-          </select>
-          <div class="form-grid">
-            <label
-              >아파트 동<input
-                name="building"
-                inputmode="numeric"
-                required
-                pattern="[0-9]{1,4}"
-                maxlength="4"
-                placeholder="예: 101"
-            /></label>
-            <label
-              >호수<input
-                name="unit"
-                inputmode="numeric"
-                required
-                pattern="[0-9]{1,5}"
-                maxlength="5"
-                placeholder="예: 1203"
-            /></label>
+          <div class="address-book-heading">
+            <h3 id="delivery-title">배송지 확인</h3>
+            <button class="secondary" type="button" id="add-checkout-address">+ 주소지 추가하기</button>
+          </div>
+          <label id="checkout-address-choice" hidden>등록된 배송지 선택
+            <select id="checkout-address-select"></select>
+          </label>
+          <div class="checkout-address-card" aria-live="polite">
+            <strong id="checkout-address-label"></strong>
+            <p id="checkout-address-text"></p>
+            <p id="checkout-contact-text" class="small muted"></p>
           </div>
           <label class="delivery-notes-label"
             >배송 요청사항 (선택)<textarea

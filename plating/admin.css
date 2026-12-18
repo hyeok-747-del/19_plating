@@ -3,7 +3,7 @@
 .admin-heading h1 { margin: .2rem 0; font-size: clamp(1.9rem,5vw,3rem); }
 .admin-heading .secondary { text-align: center; }
 .admin-notice { padding: .8rem 1rem; border-radius: 10px; background: #edf1e5; }
-.admin-tabs { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: .25rem; max-width: 28rem; margin-top: 1.25rem; padding: .25rem; border-radius: 12px; background: #e8ede2; }
+.admin-tabs { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: .25rem; max-width: 38rem; margin-top: 1.25rem; padding: .25rem; border-radius: 12px; background: #e8ede2; }
 .admin-tabs button { min-height: 44px; border: 0; border-radius: 9px; padding: .4rem .6rem; background: transparent; color: var(--green); font-weight: 650; }
 .admin-tabs button[aria-selected="true"] { background: var(--green); color: white; }
 .admin-tabs button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
@@ -21,6 +21,7 @@
 .admin-prep-table th small { display: block; font-size: .85em; }
 .admin-prep-table th[scope="row"] { color: inherit; overflow-wrap: anywhere; }
 .admin-prep-table td { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.admin-prep-grams { display: block; color: var(--green); font-size: .75rem; }
 .admin-prep-table .admin-prep-group th { color: var(--green); font-weight: 700; }
 .admin-prep-table .admin-prep-check { display: none; }
 .admin-filter { display: grid; grid-template-columns: repeat(3,minmax(120px,1fr)) minmax(145px,1.2fr) auto; align-items: end; gap: .65rem; }
@@ -117,6 +118,7 @@
 @media (max-width: 560px) { .admin-card-heading { flex-direction: column; gap: .5rem; } }
 @media (max-width: 390px) {
  .admin-heading .secondary { padding: .5rem; }
+ .admin-tabs button { padding-inline: .2rem; font-size: .76rem; }
  .menu-calendar-days { grid-template-columns: repeat(2,minmax(0,1fr)); }
 }
 

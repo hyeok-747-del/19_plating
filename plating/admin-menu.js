@@ -22,7 +22,7 @@
   items.sort((a,b)=>sortNames.compare(a.name,b.name));
   library.innerHTML = items.map(item=>`<li data-menu-id="${item.id}" draggable="true" class="menu-library-item">
    <button class="menu-choice" type="button" data-select-menu="${item.id}" aria-pressed="${selectedId===item.id}">
-    <strong>${escapeHTML(item.name)}</strong><small>${money(item.price)}</small>
+    <strong>${escapeHTML(item.name)}</strong><small>${money(item.price)}${item.category==='side'&&item.weight?` · ${item.weight}g`:''}</small>
    </button>
    <button class="text-button" type="button" data-edit-menu="${item.id}" aria-label="${escapeHTML(item.name)} 수정">수정</button>
   </li>`).join('');
@@ -52,7 +52,7 @@
     <button class="menu-date-button" type="button" data-add-date="${date}" ${selectedId?'':'disabled'} aria-label="${label}에 선택한 메뉴 추가">
      <time datetime="${date}">${label}</time>${selectedId?'<span aria-hidden="true">+</span>':''}
     </button>
-    ${items.length?`<ul>${items.map(item=>`<li><span><strong>${escapeHTML(item.name)}</strong><small>${money(item.price)}</small></span>
+    ${items.length?`<ul>${items.map(item=>`<li><span><strong>${escapeHTML(item.name)}</strong><small>${money(item.price)}${item.category==='side'&&item.weight?` · ${item.weight}g`:''}</small></span>
      <button class="menu-remove" type="button" data-remove-menu="${item.id}" aria-label="${label} ${escapeHTML(item.name)} 빼기">×</button></li>`).join('')}</ul>
      <p class="menu-day-total">${money(total)}</p>`:'<p class="menu-day-empty">메뉴 담기</p>'}
    </article>`);

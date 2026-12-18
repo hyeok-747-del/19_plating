@@ -112,10 +112,14 @@ function prepGroups(rows){
    const name = item.name||product?.name||item.id||'이름 없는 메뉴';
    if(!groups.has(group))groups.set(group,new Map());
    const menus = groups.get(group);
-   if(!menus.has(name))menus.set(name,{name,basic:0,large:0});
+   if(!menus.has(name))menus.set(name,{name,basic:0,large:0,grams:0,weightedPacks:0});
    const menu = menus.get(name);
    if(item.portion===1.5)menu.large+=packs;
    else menu.basic+=packs;
+   if(category==='side'&&Number.isSafeInteger(item.weight)&&item.weight>0){
+    menu.grams+=item.weight*packs*(item.portion===1.5?1.5:1);
+    menu.weightedPacks+=packs;
+   }
   }
  }
  return prepCategories.filter(category=>groups.has(category)).map(category=>({
@@ -152,9 +156,9 @@ function renderPrep(){
    </tr></thead>
    ${groups.map(({label,menus})=>`<tbody>
     <tr class="admin-prep-group"><th scope="rowgroup" colspan="5">${escapeHTML(label)}</th><td class="admin-prep-check"></td></tr>
-    ${menus.map(({name,basic,large})=>`<tr>
+    ${menus.map(({name,basic,large,grams,weightedPacks})=>`<tr>
      <th scope="row">${escapeHTML(name)}</th><td>${basic}팩</td><td>${large}팩</td>
-     <td><strong>${basic+large}팩</strong></td><td>${basic+large*1.5}</td>
+     <td><strong>${basic+large}팩</strong></td><td>${basic+large*1.5}${weightedPacks?`<small class="admin-prep-grams">${grams.toLocaleString('ko-KR')}g${weightedPacks<basic+large?' (확인분)':''}</small>`:''}</td>
      <td class="admin-prep-check"><span aria-hidden="true"></span></td>
     </tr>`).join('')}
    </tbody>`).join('')}
@@ -184,6 +188,7 @@ function renderCard(row){
   <div class="admin-card-heading">
    <div><h5>${address}</h5>
     <p class="admin-contact">${customer} ${contact}</p>
+    ${typeof order.alimtalkConsent==='boolean'?`<p class="small muted">예약 시 알림톡 ${order.alimtalkConsent?'수신 동의':'수신 미동의'}</p>`:''}
    </div>
    <div class="admin-card-actions">
     <label>배송 상태<select data-delivery="${id}" aria-label="${customer} ${escapeHTML(row.date)} 배송 상태">
@@ -259,6 +264,8 @@ function selectAdminTab(selected){
   renderPrep();
  }else if(selected.id==='admin-delivery-tab'){
   resetDeliveryFilters();
+ }else if(selected.id==='admin-sales-tab'){
+  renderAdminSales();
  }
 }
 
