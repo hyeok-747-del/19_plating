@@ -87,24 +87,24 @@ document.addEventListener('DOMContentLoaded',async()=>{
    homeCards.every(card=>card.querySelector('img').getAttribute('src').startsWith('assets/home-')));
   navigateTo('subscribe');
   check('이전 구독 링크는 다음 달 예약 화면',document.body.dataset.currentPage==='order'&&!byId('order').hidden);
-  let testTime='2032-01-14T23:59:59+09:00';
+  let testTime='2031-12-31T23:59:59+09:00';
   window.Date=class extends RealDate{
    constructor(...args){super(...(args.length?args:[testTime]));}
    static now(){return RealDate.parse(testTime);}
   };
   refreshReservationPeriod();
-  check('15일 전에는 다음 달 공개일만 표시',
-   byId('order-month-title').textContent==='2032년 2월'&&byId('order-reservation-window').textContent.includes('1월 15일')&&
-   byId('order-calendar-board').hidden&&byId('order-plan').hidden&&cartDock.hidden);
+  check('월말까지 식단은 조회할 수 있고 예약은 마감',
+   byId('order-month-title').textContent==='2032년 1월'&&byId('order-reservation-window').textContent.includes('12월 28일')&&
+   !byId('order-calendar-board').hidden&&byId('order-plan').hidden&&cartDock.hidden);
+  testTime='2032-01-01T00:00:00+09:00';
+  refreshReservationPeriod();
   menuView('menu');
   check('이번 달 식단은 관리자 달력과 같은 날짜를 조회',
    activeMenu('menu')&&byId('order-title').textContent==='이번 달 식단표'&&
    byId('order-month-title').textContent==='2032년 1월'&&boardDay('2032-01-05').querySelector('.calendar-item')&&
    !boardDay('2032-01-05').querySelector('button')&&byId('order-plan').hidden&&cartDock.hidden&&byId('order-reservation-window').hidden);
   menuView('order');
-  testTime='2032-01-15T00:00:00+09:00';
-  refreshReservationPeriod();
-  check('15일 자정부터 다음 달 식단과 예약 플랜 공개',
+  check('1일 자정부터 다음 달 식단과 예약 플랜 공개',
    activeMenu('order')&&byId('order-title').textContent==='다음 달 식단표·예약'&&
    orderWindow().firstDay==='2032-02-01'&&orderWindow().lastDay==='2032-02-29'&&
    byId('order-reservation-window').textContent.includes('1월 28일')&&!byId('order-plan').hidden&&!cartDock.hidden);
@@ -272,10 +272,9 @@ document.addEventListener('DOMContentLoaded',async()=>{
    byId('order-reservation-window').textContent.includes('마감'));
   testTime='2032-02-01T00:00:00+09:00';
   refreshReservationPeriod();
-  check('접수가 끝난 장바구니만 정리',!checkout.open&&loadShop().cart.length===0&&loadShop().orders[0].id===saved.id);
+  check('새 달 1일에 예약을 다시 열고 접수가 끝난 장바구니만 정리',orderWindow().isOpen&&
+   !checkout.open&&loadShop().cart.length===0&&loadShop().orders[0].id===saved.id);
 
-  testTime='2032-02-15T00:00:00+09:00';
-  refreshReservationPeriod();
   const customDate='2032-03-01';
   const customId='qa-menu';
   updateMenuPlan(plan=>{
@@ -315,7 +314,7 @@ document.addEventListener('DOMContentLoaded',async()=>{
    canEditOrder(oldTrial.items,orderWindow(),savedPlansForEdit(oldTrial,orderWindow()))&&
    !canEditOrder(oldTrial.items,orderWindow(),[]));
 
-  testTime='2032-03-15T00:00:00+09:00';
+  testTime='2032-03-01T00:00:00+09:00';
   refreshReservationPeriod();
   navigateTo('order');
   tab('side');
@@ -424,14 +423,14 @@ document.addEventListener('DOMContentLoaded',async()=>{
   await submitAuth();
   check('기존 가입은 비밀번호를 설정하면 저장된 배송 정보 유지',isMemberSignedIn()&&loadMemberProfile().unit===profileContact.unit);
 
-  const feb=orderWindow(time('2028-01-15T00:00:00+09:00'));
+  const feb=orderWindow(time('2028-01-01T00:00:00+09:00'));
   const febPlan=planDates(feb,'side',{period:'regular',week:1,schedule:'twice'});
   check('월 중간 요일에 시작하는 달도 첫 28일에 정확히 8회',
    febPlan.length===8&&febPlan[0]==='2028-02-03'&&febPlan.at(-1)==='2028-02-28');
   const december=orderWindow(time('2026-12-31T23:59:59+09:00'));
   const january=orderWindow(time('2027-01-01T00:00:00+09:00'));
   check('서울 기준 연말과 연초 접수 경계',!december.isOpen&&december.firstDay==='2027-01-01'&&
-   december.lastDay==='2027-01-31'&&!january.isOpen&&january.firstDay==='2027-02-01');
+   december.lastDay==='2027-01-31'&&january.isOpen&&january.opensOn==='2027-01-01'&&january.firstDay==='2027-02-01');
   window.Date=RealDate;
   check('JS 오류 없음',qaErrors.length===0);
  }catch(error){
@@ -448,7 +447,7 @@ for case in ['success','empty','failure','unknown','custom','featured']:
     mock="window.qaRequest='';window.fetch=async(url)=>{qaRequest=url;return {ok:true,json:async()=>("+json.dumps(payload)+")}};"
     if case=='failure':mock="window.fetch=async()=>({ok:false,status:429});"
     if case=='custom':mock+="localStorage.setItem('plating.menu-plan.v1',JSON.stringify({items:[{id:'qa-menu',name:'새 반찬 <샘플>',price:7100,category:'side'}],months:{}}));"
-    source=(app/'detail.html').read_text(encoding='utf-8').replace('<script defer src="products.js?v=11">','<script>'+mock+'</script><script defer src="products.js?v=11">')
+    source=(app/'detail.html').read_text(encoding='utf-8').replace('</head>','<script>'+mock+'</script></head>')
     probe="""document.addEventListener('DOMContentLoaded',()=>setTimeout(()=>{const checks=[];const check=(name,ok)=>checks.push({name,ok:!!ok});try{const kind='CASE';
 if(kind==='success'){check('USDA URL과 DEMO_KEY',qaRequest.includes('api.nal.usda.gov/fdc/v1/foods/search?')&&qaRequest.includes('api_key=DEMO_KEY'));check('USDA JSON 표시',document.querySelectorAll('.api-card').length===1);check('0값과 단위 변환',document.querySelector('.api-card').textContent.includes('0 g')&&document.querySelector('.api-card').textContent.includes('200 mg'));check('누락값 미제공',document.querySelector('.api-card').textContent.includes('미제공'));}
 if(kind==='empty')check('빈 결과',document.querySelector('#api-status').textContent.includes('검색 결과가 없습니다'));
