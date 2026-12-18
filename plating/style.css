@@ -259,6 +259,8 @@
  .site-admin-link { grid-column: 2; grid-row: 1; }
 }
 
+.hero-copy { container-type: inline-size; }
+.hero h1 { font-size: min(clamp(40px, 4.2vw, 63px), 10.5cqi); }
 .hero-description { word-break: keep-all; }
 .hero-image > .hero-slide { position: relative; opacity: 0; transition: opacity .48s ease; }
 .hero-image > .hero-slide:not(:first-child) { position: absolute; inset: 0; }

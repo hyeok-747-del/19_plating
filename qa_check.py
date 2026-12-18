@@ -58,6 +58,26 @@ document.addEventListener('DOMContentLoaded',async()=>{
   checkoutForm.elements.deliveryNotes.value='문 앞에 <놓아주세요>';
   checkoutForm.elements.consent.checked=true;
  };
+ const loginPhone='010-2345-6789';
+ const memberPassword='example-password-for-qa';
+ // Chrome's virtual clock can end this DOM dump before Web Crypto finishes on its worker.
+ passwordHash=async (password,salt)=>JSON.stringify([salt,password===memberPassword]);
+ const submitAuth=(password=memberPassword)=>new Promise(resolve=>{
+  authForm.elements.loginPhone.value=loginPhone;
+  authForm.elements.password.value=password;
+  authForm.elements.consent.checked=true;
+  const observer=new MutationObserver(()=>{
+   if(authButton.disabled)return;
+   observer.disconnect();
+   resolve();
+  });
+  observer.observe(authButton,{attributes:true,attributeFilter:['disabled']});
+  authForm.requestSubmit();
+  if(!authButton.disabled){
+   observer.disconnect();
+   resolve();
+  }
+ });
  const RealDate=Date;
  try{
   const homeCards=[...document.querySelectorAll('#home-side-products .product-card')];
@@ -87,7 +107,7 @@ document.addEventListener('DOMContentLoaded',async()=>{
   check('15일 자정부터 다음 달 식단과 예약 플랜 공개',
    activeMenu('order')&&byId('order-title').textContent==='다음 달 식단표·예약'&&
    orderWindow().firstDay==='2032-02-01'&&orderWindow().lastDay==='2032-02-29'&&
-   byId('order-reservation-window').textContent.includes('1월 31일')&&!byId('order-plan').hidden&&!cartDock.hidden);
+   byId('order-reservation-window').textContent.includes('1월 28일')&&!byId('order-plan').hidden&&!cartDock.hidden);
   const cells=[...orderDays.querySelectorAll('[data-calendar-date]')];
   check('달력에 윤년 말일을 표시하고 플랜은 1일부터 28일까지 적용',
    cells.length===29&&cells[28].textContent.includes('배송 없음')&&
@@ -206,6 +226,15 @@ document.addEventListener('DOMContentLoaded',async()=>{
   byId('open-mobile-cart').click();
   check('모바일에서 같은 장바구니 열림',mobileCart.open&&mobileCart.contains(cartPanel));
   byId('open-checkout').click();
+  check('로그인 전 배송 정보 접근을 막고 장바구니를 유지',activeMenu('mypage')&&!authForm.hidden&&
+   !mobileCart.open&&!checkout.open&&checkoutForm.inert&&profileForm.hidden&&activeCart().length===16);
+  authForm.elements.loginPhone.value=loginPhone;
+  authForm.elements.password.value=memberPassword;
+  authForm.requestSubmit();
+  check('동의 없이 가입할 수 없음',!loadMemberData().account&&!isMemberSignedIn());
+  await submitAuth();
+  check('배송 주소 없이 가입하면 기존 장바구니의 배송 정보 입력으로 복귀',isMemberSignedIn()&&
+   loadMemberProfile()===null&&activeMenu('order')&&checkout.open&&!checkoutForm.inert);
   check('두 플랜을 한 번에 예약',checkout.open&&!mobileCart.open&&byId('checkout-discount-details').textContent.includes(money(basic)));
   fill();
   checkoutForm.requestSubmit();
@@ -230,11 +259,18 @@ document.addEventListener('DOMContentLoaded',async()=>{
   byId('cancel-order-edit').click();
   check('수정 취소가 예약과 개인 장바구니를 보존',!editSession&&shopState.orders[0].id===saved.id&&shopState.cart.length===10);
   navigateTo('order');
+  testTime='2032-01-28T23:59:59+09:00';
   byId('open-checkout').click();
+  check('28일 자정 직전까지 예약 접수 가능',orderWindow().isOpen&&checkout.open);
   fill();
-  testTime='2032-02-01T00:00:00+09:00';
+  testTime='2032-01-29T00:00:00+09:00';
   checkoutForm.requestSubmit();
-  check('월초 마감 후 예약 저장 차단',shopState.orders.length===1&&byId('checkout-error').textContent.includes('2월 15일'));
+  check('29일 자정부터 열린 예약 신청서도 저장 차단',shopState.orders.length===1&&byId('checkout-error').textContent.includes('마감'));
+  refreshReservationPeriod();
+  check('마감 후 식단은 조회할 수 있고 예약은 마감으로 표시',!checkout.open&&
+   !byId('order-calendar-board').hidden&&byId('order-plan').hidden&&cartDock.hidden&&
+   byId('order-reservation-window').textContent.includes('마감'));
+  testTime='2032-02-01T00:00:00+09:00';
   refreshReservationPeriod();
   check('접수가 끝난 장바구니만 정리',!checkout.open&&loadShop().cart.length===0&&loadShop().orders[0].id===saved.id);
 
@@ -313,22 +349,30 @@ document.addEventListener('DOMContentLoaded',async()=>{
   check('할인 정책 이전 예약의 기존 금액은 유지',storedPlans.length===2&&storedPlans.every(plan=>plan.discountRate===0));
 
   menuView('mypage');
-  const profileContact={customer:'가입 테스트 <고객>',phone:'010-2345-6789',complex:'artverus-1',building:'110',unit:'1002'};
+  const profileContact={customer:'가입 테스트 <고객>',phone:loginPhone,complex:'artverus-1',building:'110',unit:'1002'};
   fillDeliveryContact(profileForm,profileContact);
   profileForm.requestSubmit();
-  check('마이페이지에서 저장 동의가 있어야 간편 가입',
+  check('마이페이지에서 저장 동의가 있어야 기본 배송 정보 저장',
    activeMenu('mypage')&&!profileForm.hidden&&byId('history').hidden&&loadMemberProfile()===null);
   profileForm.elements.consent.checked=true;
   profileForm.requestSubmit();
-  check('가입 정보 저장 후 입력한 정보를 표시',
+  check('기본 배송 정보 저장 후 입력한 정보를 표시',
    loadMemberProfile().customer===profileContact.customer&&profileForm.hidden&&
    byId('profile-name').textContent===profileContact.customer&&byId('profile-address').textContent.includes('110동 1002호'));
 
+  byId('sign-out').click();
+  check('로그아웃하면 내 정보 입력과 자동 채우기가 잠김',!isMemberSignedIn()&&profileForm.hidden&&
+   byId('profile-summary').hidden&&loadMemberProfile()===null&&checkoutForm.inert);
   document.querySelector('.mypage-nav a[href="index.html?page=history"]').click();
-  check('마이페이지에서 가입 전 예약의 상세 내역도 확인',
+  check('마이페이지에서 기존 예약의 상세 내역도 확인',
    menuLink('mypage').getAttribute('aria-current')==='page'&&!byId('history').hidden&&
    byId('subscriptions').textContent.includes(money(discounted.total)));
   document.querySelector('[data-edit-order="'+discounted.id+'"]').click();
+  check('로그아웃 상태의 예약 수정도 로그인으로 이동',activeMenu('mypage')&&!authForm.hidden&&!editSession&&!checkout.open);
+  await submitAuth('wrong-password-for-qa');
+  check('비밀번호가 틀리면 로그인과 배송 정보 입력을 막음',!isMemberSignedIn()&&activeMenu('mypage')&&
+   profileError.textContent.includes('맞지 않아요')&&checkoutForm.inert);
+  await submitAuth();
   byId('open-checkout').click();
   check('예약을 수정할 때는 해당 예약의 배송 정보 사용',checkout.open&&checkoutForm.elements.customer.value===discounted.customer);
   byId('close-checkout').click();
@@ -353,6 +397,14 @@ document.addEventListener('DOMContentLoaded',async()=>{
   byId('open-checkout').click();
   check('저장한 새 주소로 자동 입력 갱신',loadMemberProfile().unit==='1502'&&checkoutForm.elements.unit.value==='1502'&&
    loadShop().orders.find(order=>order.id===discounted.id).unit===discounted.unit);
+  const orderCount=shopState.orders.length;
+  sessionStorage.removeItem(MEMBER_SESSION_KEY);
+  checkoutForm.elements.consent.checked=true;
+  checkoutForm.requestSubmit();
+  check('배송 정보 입력 중 로그인 상태가 끝나면 저장 차단',!checkout.open&&checkoutForm.inert&&
+   shopState.orders.length===orderCount&&byId('cart-error').textContent.includes('로그인'));
+  byId('open-checkout').click();
+  await submitAuth();
   checkoutForm.elements.consent.checked=true;
   checkoutForm.requestSubmit();
   check('새 예약에 수정한 배송 정보 저장',loadShop().orders[0].unit==='1502'&&
@@ -364,7 +416,13 @@ document.addEventListener('DOMContentLoaded',async()=>{
   profileDeleteDialog.querySelector('[value="delete"]').click();
   await profileRemoved;
   check('가입 정보를 지운 후에도 브라우저의 예약 내역 열람 가능',
-   loadMemberProfile()===null&&!profileForm.hidden&&loadShop().orders.some(order=>order.id===discounted.id));
+   !loadMemberData().account&&loadMemberProfile()===null&&profileForm.hidden&&!authForm.hidden&&
+   loadShop().orders.some(order=>order.id===discounted.id));
+  localStorage.setItem(MEMBER_PROFILE_KEY,JSON.stringify(profileContact));
+  renderMemberProfile();
+  check('기존 가입 정보의 배송 주소도 로그인 전에는 숨김',profileForm.hidden&&byId('profile-summary').hidden);
+  await submitAuth();
+  check('기존 가입은 비밀번호를 설정하면 저장된 배송 정보 유지',isMemberSignedIn()&&loadMemberProfile().unit===profileContact.unit);
 
   const feb=orderWindow(time('2028-01-15T00:00:00+09:00'));
   const febPlan=planDates(feb,'side',{period:'regular',week:1,schedule:'twice'});
@@ -372,7 +430,7 @@ document.addEventListener('DOMContentLoaded',async()=>{
    febPlan.length===8&&febPlan[0]==='2028-02-03'&&febPlan.at(-1)==='2028-02-28');
   const december=orderWindow(time('2026-12-31T23:59:59+09:00'));
   const january=orderWindow(time('2027-01-01T00:00:00+09:00'));
-  check('서울 기준 연말과 연초 접수 경계',december.isOpen&&december.firstDay==='2027-01-01'&&
+  check('서울 기준 연말과 연초 접수 경계',!december.isOpen&&december.firstDay==='2027-01-01'&&
    december.lastDay==='2027-01-31'&&!january.isOpen&&january.firstDay==='2027-02-01');
   window.Date=RealDate;
   check('JS 오류 없음',qaErrors.length===0);

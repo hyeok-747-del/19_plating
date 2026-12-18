@@ -3,6 +3,7 @@ const ORDER_STORAGE_KEY = 'plating.orders.v1';
 const LEGACY_STORAGE_KEY = 'plating.subscriptions.v1';
 const ORDER_CATEGORIES = MENU_CATEGORIES;
 const RESERVATION_START_DAY = 15;
+const RESERVATION_END_DAY = 28;
 const SIDE_SCHEDULES = {twice:DELIVERY_WEEKDAYS.side,monday:[1],thursday:[4]};
 const ONCE_WEEKLY_DISCOUNT = 10;
 const REGULAR_DISCOUNT = 15;
@@ -29,6 +30,7 @@ let bookingView = false;
 let checkedAllergens = [];
 let editSession = null;
 let checkoutProfile = null;
+let pendingDeliveryAction = null;
 let pendingDeletion = null;
 let shopState = loadShop();
 let legacyOrders = loadLegacyOrders();
@@ -58,9 +60,10 @@ function orderWindow(now=new Date()){
  const today = shopDate.format(now);
  const [year,month] = today.split('-').map(Number);
  const opensOn = isoDate(new Date(Date.UTC(year,month-1,RESERVATION_START_DAY)));
+ const closesOn = isoDate(new Date(Date.UTC(year,month-1,RESERVATION_END_DAY)));
  const firstDay = isoDate(new Date(Date.UTC(year,month,1)));
  const lastDay = isoDate(new Date(Date.UTC(year,month+1,0)));
- return {today,opensOn,closesOn:shiftDate(firstDay,-1),firstDay,lastDay,isOpen:today>=opensOn};
+ return {today,opensOn,closesOn,firstDay,lastDay,isOpen:today>=opensOn&&today<=closesOn};
 }
 
 function isInDeliveryMonth(date,{firstDay,lastDay}){
@@ -347,7 +350,7 @@ function renderCatalog(ids){
 
 function renderCalendar(range=orderWindow()){
  const displayedMonth = monthOf(bookingView?range.firstDay:range.today);
- const published = !bookingView||range.isOpen;
+ const published = !bookingView||range.today>=range.opensOn;
  const canBook = canChangeReservation(range);
  byId('order').classList.toggle('is-booking',canBook);
  byId('order-categories').hidden = !published;
@@ -363,7 +366,7 @@ function renderCalendar(range=orderWindow()){
  notice.hidden = !bookingView;
  if(bookingView)notice.textContent = range.isOpen
   ? `${formatDay(range.closesOn)}까지 예약받아요. 원하는 배송 플랜을 골라 주세요.`
-  : `${formatDay(range.opensOn)}부터 식단을 보고 예약할 수 있어요.`;
+  : closedReservationMessage(range);
  if(!published){
   orderDays.replaceChildren();
   return;
@@ -478,7 +481,7 @@ function renderCart(focusKey,range){
  else if(items.length)cartMessage=`배송 ${deliveryCount(items)}일 · 배송비 무료`;
  byId('cart-delivery-count').textContent = cartMessage;
  byId('open-checkout').disabled = !items.length||partial||!canBook||noLongerAvailable(items,range);
- byId('open-checkout').textContent = editSession?'수정한 예약 확인 ↗':'배송 정보 입력 ↗';
+ byId('open-checkout').textContent = editSession?'수정한 예약 확인 ↗':isMemberSignedIn()?'배송 정보 입력 ↗':'로그인 후 배송 정보 입력 ↗';
  if(!items.length){
   cartItems.innerHTML = '<p class="cart-empty">아직 담은 플랜이 없어요.</p>';
   if(focusKey?.where==='cart'){
@@ -534,6 +537,7 @@ function renderOrder(focusKey){
 }
 
 function showMenuView(page){
+ if(page!=='mypage')pendingDeliveryAction=null;
  bookingView=page==='order';
  if(!bookingView){
   if(mobileCart.open)mobileCart.close();
@@ -637,7 +641,8 @@ function noLongerAvailable(items,range){
 
 function closedReservationMessage(range){
  if(editSession)return '이 예약의 수정 기간이 끝났어요.';
- return `다음 달 식단 예약은 ${formatDay(range.opensOn)}부터예요.`;
+ if(range.today>range.closesOn)return `다음 달 식단 예약이 ${formatDay(range.closesOn)}에 마감됐어요.`;
+ return `${formatDay(range.opensOn)}부터 식단을 보고 예약할 수 있어요.`;
 }
 
 function prefillCheckoutContact(){
@@ -647,6 +652,28 @@ function prefillCheckoutContact(){
  if(!isBlank&&!isAutofilled)return;
  checkoutProfile=loadMemberProfile();
  fillDeliveryContact(checkoutForm,checkoutProfile);
+}
+
+function requestDeliveryLogin(resume){
+ pendingDeliveryAction=resume;
+ navigateTo('mypage');
+ renderMemberProfile();
+ profileStatus.textContent='배송 정보를 입력하려면 먼저 로그인해 주세요.';
+ authForm.elements.loginPhone.focus();
+}
+
+function resetCheckoutForm(){
+ checkoutForm.reset();
+ checkoutProfile=null;
+}
+
+function syncDeliveryAccess(){
+ const signedIn = isMemberSignedIn();
+ checkoutForm.inert=!signedIn;
+ if(signedIn)return;
+ if(checkout.open)checkout.close();
+ if(editSession)endEdit();
+ resetCheckoutForm();
 }
 
 function openCheckout(){
@@ -665,8 +692,16 @@ function openCheckout(){
   return;
  }
  if(hasIncompletePlan(items,range))return;
- const pricing = cartPricing(items,range);
  if(mobileCart.open)mobileCart.close();
+ if(!isMemberSignedIn()){
+  requestDeliveryLogin(()=>{
+   navigateTo('order');
+   openCheckout();
+  });
+  return;
+ }
+ const pricing = cartPricing(items,range);
+ checkoutForm.inert=false;
  byId('checkout-error').textContent='';
  byId('checkout-order-summary').textContent=`${monthLabel.format(monthOf(range.firstDay))} 배송 ${deliveryCount(items)}일 · 메뉴 ${items.length}개`;
  byId('checkout-discount-details').innerHTML=pricingBreakdown(pricing,true);
@@ -680,6 +715,12 @@ checkoutForm.addEventListener('submit',event=>{
  event.preventDefault();
  refreshMenuPlan();
  if(!checkout.open)return;
+ if(!isMemberSignedIn()){
+  syncDeliveryAccess();
+  renderOrder();
+  byId('cart-error').textContent='배송 정보를 입력하려면 먼저 로그인해 주세요.';
+  return;
+ }
  const now = new Date();
  const range = orderWindow(now);
  const items = activeCart();
@@ -724,8 +765,7 @@ checkoutForm.addEventListener('submit',event=>{
  checkout.close();
  if(editSession)endEdit();
  else{
-  checkoutForm.reset();
-  checkoutProfile=null;
+  resetCheckoutForm();
   planChoices=choicesForCart([],range);
  }
  renderOrder();
@@ -743,6 +783,14 @@ function startEdit(order){
  const originalPlans = savedPlansForEdit(order,range);
  if(!canEditOrder(order.items,range,originalPlans)){
   byId('history-status').textContent='예약 수정은 접수 중인 날짜의 기존 식단을 선택할 수 있을 때 가능해요.';
+  return;
+ }
+ if(!isMemberSignedIn()){
+  requestDeliveryLogin(()=>{
+   navigateTo('history');
+   const latest = shopState.orders.find(saved=>saved.id===order.id);
+   if(latest)startEdit(latest);
+  });
   return;
  }
  if(editSession)endEdit();
@@ -923,6 +971,15 @@ function refreshReservationPeriod(){
 window.addEventListener('focus',refreshReservationPeriod);
 window.setInterval(refreshReservationPeriod,60_000);
 
+window.addEventListener('plating-member-change',()=>{
+ syncDeliveryAccess();
+ if(bookingView)renderOrder();
+ const resume = pendingDeliveryAction;
+ if(checkoutForm.inert||!resume)return;
+ pendingDeliveryAction=null;
+ resume();
+});
+syncDeliveryAccess();
 renderOrder();
 renderHistory();
 if(shopState.removed)byId('cart-status').textContent='예약이 끝난 날짜의 메뉴를 장바구니에서 뺐습니다.';
